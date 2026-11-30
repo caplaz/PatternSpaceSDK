@@ -363,6 +363,12 @@ import Testing
         #expect(PeakWhiteRange.absoluteMinimum == 0.25)
     }
 
+    @Test func platformNameRoundTripsTVOS() throws {
+        let data = try JSONEncoder().encode(PlatformName.tvOS)
+        #expect(String(decoding: data, as: UTF8.self) == "\"tvOS\"")
+        #expect(try JSONDecoder().decode(PlatformName.self, from: data) == .tvOS)
+    }
+
     @Test func displayErrorCodesAreStable() {
         #expect(PSErrorCode.displayNotFound.rawValue == -32007)
         #expect(PSErrorCode.peakWhiteOutOfRange.rawValue == -32008)

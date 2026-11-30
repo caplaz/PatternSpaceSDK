@@ -4,6 +4,7 @@ import Foundation
 public enum PlatformName: String, Codable, Sendable, Equatable {
     case macOS
     case iOS
+    case tvOS
 }
 
 /// Physical or logical connection type for a display.
