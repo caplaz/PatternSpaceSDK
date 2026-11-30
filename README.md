@@ -21,6 +21,7 @@ PatternSpaceSDK gives calibration tools and automation clients a typed Swift int
 - Swift 5.9+
 - macOS 12+
 - iOS 15+
+- tvOS 15+
 - PatternSpace JSON protocol `1.3`
 
 ## Installation
@@ -39,9 +40,9 @@ import PackageDescription
 
 let package = Package(
     name: "MyTool",
-    platforms: [.macOS(.v12), .iOS(.v15)],
+    platforms: [.macOS(.v12), .iOS(.v15), .tvOS(.v15)],
     dependencies: [
-        .package(url: "https://github.com/caplaz/PatternSpaceSDK.git", from: "1.2.0")
+        .package(url: "https://github.com/caplaz/PatternSpaceSDK.git", from: "1.3.0")
     ],
     targets: [
         .executableTarget(
@@ -183,7 +184,7 @@ final class Delegate: PatternSpaceServerDelegate {
             displayProfileResolved: true,
             authRequired: true,
             connectedClientCount: 1,
-            appVersion: "1.1.0",
+            appVersion: "1.3.0",
             buildNumber: "1",
             sdkVersion: PatternSpaceProtocolMetadata.sdkVersion,
             protocolVersion: PatternSpaceProtocolMetadata.protocolVersion
@@ -193,7 +194,7 @@ final class Delegate: PatternSpaceServerDelegate {
     func capabilities() async throws -> CapabilitiesResult {
         CapabilitiesResult(
             protocolVersion: PatternSpaceProtocolMetadata.protocolVersion,
-            app: AppMetadata(name: "PatternSpace", version: "1.1.0", build: "1"),
+            app: AppMetadata(name: "PatternSpace", version: "1.3.0", build: "1"),
             sdkVersion: PatternSpaceProtocolMetadata.sdkVersion,
             platform: .macOS,
             authRequired: true,
@@ -450,6 +451,12 @@ Notifications:
 See [Documentation](Documentation/Protocol.md) for the wire-format overview.
 
 The `sourceActive` field is a race-condition guard. In normal PatternSpace operation, changing away from the JSON source stops the server and closes the socket rather than keeping a client connected with `sourceActive: false`.
+
+## Platform support
+
+The SDK runs on macOS, iOS, and tvOS. The Apple TV build is a receiver: it runs the server side of the protocol, listens for PatternSpace JSON clients, ColourSpace, CalMAN and PGenerator, and shows the patches full screen.
+
+A tvOS host reports its platform as `"tvOS"` in `capabilities.list` and `display.list`. `PlatformName` is a strict, closed enumeration, so a client built on SDK 1.2.0 or earlier fails to decode a tvOS host's response. Upgrade clients to SDK 1.3.0 before the tvOS app is released.
 
 ## Signal transparency (SDK 1.1.0)
 

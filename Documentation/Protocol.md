@@ -64,8 +64,8 @@ Returns protocol, app, SDK, route, feature, platform, and auth metadata. Integra
   "id": 0,
   "result": {
     "protocolVersion": "1.3",
-    "app": { "name": "PatternSpace", "version": "1.2.0", "build": "1" },
-    "sdkVersion": "1.2.0",
+    "app": { "name": "PatternSpace", "version": "1.3.0", "build": "1" },
+    "sdkVersion": "1.3.0",
     "platform": "macOS",
     "authRequired": true,
     "namespaces": {
@@ -226,7 +226,9 @@ Returns display inventory and selected display metadata.
 }
 ```
 
-`platform` is `macOS` or `iOS`. `connection` is `builtIn`, `wired`, `airPlay`, or `unknown`. `peakWhite` is the stored EDR-relative Peak White value. `effectivePeakWhite` is the value currently in use after non-destructive clamping to the display's current capability.
+`platform` is `macOS`, `iOS`, or `tvOS`. `connection` is `builtIn`, `wired`, `airPlay`, or `unknown`. `peakWhite` is the stored EDR-relative Peak White value. `effectivePeakWhite` is the value currently in use after non-destructive clamping to the display's current capability.
+
+`platform` is a strict, closed enumeration. A client built on SDK 1.2.0 or earlier cannot decode a `"tvOS"` host from `display.list` or `capabilities.list`, and fails to decode the whole response. Upgrade clients to SDK 1.3.0 before the tvOS app is released.
 
 Preset IDs are open strings. `supportedOutputColorPresetIds` is a quick display-entry summary; clients that need labels, groups, support reasons, or color-science details should call the preset catalog methods below. The arrays in this document are illustrative and are not exhaustive; use `display.listOutputColorPresets` for the live catalog.
 

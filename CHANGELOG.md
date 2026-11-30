@@ -11,6 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - `PlatformName.tvOS` was added. `PlatformName` is a strict `Codable` enum, so a PatternSpace Remote build on SDK 1.2.0 or earlier cannot decode a `"tvOS"` host from `displays.list`. Upgrade clients to 1.3.0 before releasing the tvOS app.
+- `PatternSpaceProtocolMetadata.sdkVersion` is now `1.3.0`; JSON protocol remains `1.3`.
+
+### Documentation
+- The README lists tvOS 15+ under Requirements, shows `from: "1.3.0"` and `.tvOS(.v15)` in the installation example, and describes the tvOS receiver's role and the `"tvOS"` platform value.
+- `Documentation/Protocol.md` documents `platform` as `macOS`, `iOS`, or `tvOS`, states that older clients fail to decode a tvOS host's response, and shows `sdkVersion` `1.3.0` in the `capabilities.list` example.
 
 ## [1.2.0] - 2026-11-26
 
