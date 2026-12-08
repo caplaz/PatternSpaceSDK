@@ -42,7 +42,7 @@ let package = Package(
     name: "MyTool",
     platforms: [.macOS(.v12), .iOS(.v15), .tvOS(.v15)],
     dependencies: [
-        .package(url: "https://github.com/caplaz/PatternSpaceSDK.git", from: "1.3.0")
+        .package(url: "https://github.com/caplaz/PatternSpaceSDK.git", from: "1.4.0")
     ],
     targets: [
         .executableTarget(

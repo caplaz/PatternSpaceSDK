@@ -45,6 +45,37 @@ public struct DeviceInfo: Codable, Sendable, Equatable {
     }
 }
 
+/// Calibration LUT state reported by a host that applies a LUT to patch output.
+///
+/// Every string field is an open vocabulary: clients must accept unknown values and must not
+/// fail to decode a status because a host reports a state they do not know.
+public struct CalibrationLUTStatus: Codable, Sendable, Equatable {
+    /// `off`, `active` or `blocked`.
+    public let state: String
+
+    /// File name of the loaded LUT, if any.
+    public let name: String?
+
+    /// SHA-256 of the LUT file, lowercase hex.
+    public let checksum: String?
+
+    /// `needsPro`, `needsDeviceNativeOrSDI` or `deviceNativeUnavailable` when the state is `blocked`.
+    public let blockedReason: String?
+
+    /// SDI only: `pending`, `confirmed`, `notConfirmed` or `blanked`; nil elsewhere.
+    public let sdiOutput: String?
+
+    /// Creates a calibration LUT status value.
+    public init(state: String, name: String?, checksum: String?, blockedReason: String?,
+                sdiOutput: String? = nil) {
+        self.state = state
+        self.name = name
+        self.checksum = checksum
+        self.blockedReason = blockedReason
+        self.sdiOutput = sdiOutput
+    }
+}
+
 /// Runtime fields returned by `device.status`.
 public struct DeviceStatus: Codable, Sendable, Equatable {
     /// Identifier of the currently displayed pattern, if any.
@@ -113,6 +144,9 @@ public struct DeviceStatus: Codable, Sendable, Equatable {
     /// Output ownership and blank state; nil from hosts that do not report it.
     public let output: OutputStatus?
 
+    /// Calibration LUT state; nil from hosts that do not report it.
+    public let calibrationLUT: CalibrationLUTStatus?
+
     /// Creates a runtime status value.
     public init(currentPatternId: String?, sourceActive: Bool) {
         self.init(
@@ -137,7 +171,8 @@ public struct DeviceStatus: Codable, Sendable, Equatable {
             referenceWhiteNitsSource: nil,
             clipOnsetNits: nil,
             clipOnsetPQSignal: nil,
-            output: nil
+            output: nil,
+            calibrationLUT: nil
         )
     }
 
@@ -164,7 +199,8 @@ public struct DeviceStatus: Codable, Sendable, Equatable {
         referenceWhiteNitsSource: String? = nil,
         clipOnsetNits: Double? = nil,
         clipOnsetPQSignal: Double? = nil,
-        output: OutputStatus? = nil
+        output: OutputStatus? = nil,
+        calibrationLUT: CalibrationLUTStatus? = nil
     ) {
         self.currentPatternId = currentPatternId
         self.sourceActive = sourceActive
@@ -188,6 +224,7 @@ public struct DeviceStatus: Codable, Sendable, Equatable {
         self.clipOnsetNits = clipOnsetNits
         self.clipOnsetPQSignal = clipOnsetPQSignal
         self.output = output
+        self.calibrationLUT = calibrationLUT
     }
 }
 
@@ -223,16 +260,21 @@ public struct DeviceSnapshot: Codable, Sendable, Equatable {
     /// Output ownership and blank state; nil from hosts that do not report it.
     public let output: OutputStatus?
 
+    /// Calibration LUT state; nil from hosts that do not report it.
+    public let calibrationLUT: CalibrationLUTStatus?
+
     /// Creates a full device state snapshot.
     public init(name: String, resolution: Resolution, colorFormat: String,
                 bitDepth: Int, hdrMode: String, refreshRate: Int, outputRange: String,
                 currentPatternId: String?, sourceActive: Bool,
-                output: OutputStatus? = nil) {
+                output: OutputStatus? = nil,
+                calibrationLUT: CalibrationLUTStatus? = nil) {
         self.name = name; self.resolution = resolution; self.colorFormat = colorFormat
         self.bitDepth = bitDepth; self.hdrMode = hdrMode; self.refreshRate = refreshRate
         self.outputRange = outputRange; self.currentPatternId = currentPatternId
         self.sourceActive = sourceActive
         self.output = output
+        self.calibrationLUT = calibrationLUT
     }
 }
 

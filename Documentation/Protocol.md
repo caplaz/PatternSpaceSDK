@@ -65,7 +65,7 @@ Returns protocol, app, SDK, route, feature, platform, and auth metadata. Integra
   "result": {
     "protocolVersion": "1.3",
     "app": { "name": "PatternSpace", "version": "1.3.0", "build": "1" },
-    "sdkVersion": "1.3.0",
+    "sdkVersion": "1.4.0",
     "platform": "macOS",
     "authRequired": true,
     "namespaces": {
@@ -182,6 +182,8 @@ Returns static device information such as name, resolution, color format, bit de
 Returns runtime state: current pattern id, JSON source activity, selected source/display, profile resolution, auth mode, connected client count, app version/build, SDK version, protocol version, selected output preset, EDR headroom, reference-white, and clip-onset diagnostics. Decoders should ignore unknown additive fields.
 
 When the host reports output ownership and blank state, `device.status` includes an optional `output` object with the [`OutputStatus`](#outputstatus) shape.
+
+When the host applies a calibration LUT to patch output, `device.status` includes an optional `calibrationLUT` object with the [`CalibrationLUTStatus`](#calibrationlutstatus) shape. The same object appears on the `device.statusChanged` payload, so clients learn about LUT changes without polling.
 
 Protocol `1.2` no longer defines the legacy typed color-management mode fields. Hosts using output presets should report `outputColorPresetId` and `outputColorPresetImplementationStatus`.
 
@@ -520,6 +522,28 @@ Ordering rules for clients:
 
 The `output` field is absent from hosts that do not report it.
 
+### `CalibrationLUTStatus`
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `state` | string | `off`, `active` or `blocked`. Open string: clients must accept unknown values. |
+| `name` | string or null | File name of the loaded LUT; `null` when no LUT is loaded. |
+| `checksum` | string or null | SHA-256 of the LUT file, lowercase hex; `null` when no LUT is loaded. |
+| `blockedReason` | string or null | `needsPro`, `needsDeviceNativeOrSDI` or `deviceNativeUnavailable` when the state is `blocked`; `null` otherwise. Open string. |
+| `sdiOutput` | string or null | SDI only: `pending`, `confirmed`, `notConfirmed` or `blanked`; `null` away from SDI. Open string. |
+
+```json
+{
+  "state": "active",
+  "name": "calibration.cube",
+  "checksum": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "blockedReason": null,
+  "sdiOutput": "confirmed"
+}
+```
+
+The object is read-only: the protocol exposes no route that loads, applies or clears a calibration LUT. It is absent from hosts that do not report it.
+
 ## Errors
 
 PatternSpace-specific JSON-RPC error codes:
@@ -554,7 +578,7 @@ Sent when the displayed pattern changes.
 
 ### `device.statusChanged`
 
-Sent when device state changes. The payload may include an optional `output` [`OutputStatus`](#outputstatus).
+Sent when device state changes. The payload may include an optional `output` [`OutputStatus`](#outputstatus) and an optional `calibrationLUT` [`CalibrationLUTStatus`](#calibrationlutstatus).
 
 ### `display.changed`
 

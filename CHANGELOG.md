@@ -4,6 +4,17 @@ All notable changes to PatternSpaceSDK will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows semantic versioning.
 
+## [1.4.0] - 2026-12-07
+
+### Added
+- `CalibrationLUTStatus` reports the host's calibration LUT in `device.status` and in the `device.statusChanged` payload: `state` (`off`, `active`, `blocked`), the LUT's `name`, its SHA-256 `checksum`, a `blockedReason` when the LUT cannot be applied, and the SDI `sdiOutput` confirmation (`pending`, `confirmed`, `notConfirmed`, `blanked`). Every string is an open vocabulary: clients must accept unknown values. The object is optional — a host that does not report a LUT omits it, and a status without the key still decodes with `calibrationLUT == nil`.
+
+### Changed
+- `PatternSpaceProtocolMetadata.sdkVersion` is now `1.4.0`; JSON protocol remains `1.3`.
+
+### Documentation
+- `Documentation/Protocol.md` documents the `calibrationLUT` status object and its fields, and the README shows `from: "1.4.0"` in the installation example.
+
 ## [1.3.0] - 2026-11-29
 
 ### Added
