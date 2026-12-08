@@ -98,6 +98,55 @@ import Foundation
         #expect(snap.currentPatternId == nil)
         #expect(snap.sourceActive == false)
     }
+    @Test func deviceStatusWithoutCalibrationLUTDecodesAsNil() throws {
+        let status = try JSONDecoder().decode(DeviceStatus.self, from: Data(statusJSON.utf8))
+        #expect(status.calibrationLUT == nil)
+    }
+    @Test func deviceStatusCarriesCalibrationLUT() throws {
+        let json = """
+        {
+          "currentPatternId":"Color-One-Red",
+          "sourceActive":true,
+          "calibrationLUT":{
+            "state":"active",
+            "name":"a.cube",
+            "checksum":"ab",
+            "blockedReason":null,
+            "sdiOutput":"confirmed"
+          }
+        }
+        """
+
+        let status = try JSONDecoder().decode(DeviceStatus.self, from: Data(json.utf8))
+
+        #expect(status.calibrationLUT?.state == "active")
+        #expect(status.calibrationLUT?.name == "a.cube")
+        #expect(status.calibrationLUT?.checksum == "ab")
+        #expect(status.calibrationLUT?.blockedReason == nil)
+        #expect(status.calibrationLUT?.sdiOutput == "confirmed")
+    }
+    @Test func deviceSnapshotCarriesCalibrationLUT() throws {
+        let json = """
+        {"name":"PS","resolution":{"width":3840,"height":2160},"colorFormat":"RGB",
+         "bitDepth":10,"hdrMode":"HDR10","refreshRate":60,"outputRange":"full",
+         "currentPatternId":null,"sourceActive":false,
+         "calibrationLUT":{"state":"blocked","name":"a.cube","checksum":"ab",
+                          "blockedReason":"needsPro","sdiOutput":null}}
+        """
+
+        let snapshot = try JSONDecoder().decode(DeviceSnapshot.self, from: Data(json.utf8))
+
+        #expect(snapshot.calibrationLUT?.state == "blocked")
+        #expect(snapshot.calibrationLUT?.blockedReason == "needsPro")
+        #expect(snapshot.calibrationLUT?.sdiOutput == nil)
+    }
+    @Test func calibrationLUTRoundTripKeepsTheValues() throws {
+        let status = CalibrationLUTStatus(state: "blocked", name: "a.cube", checksum: "ab",
+                                           blockedReason: "needsPro", sdiOutput: nil)
+        let encoded = try JSONEncoder().encode(status)
+        let decoded = try JSONDecoder().decode(CalibrationLUTStatus.self, from: encoded)
+        #expect(decoded == status)
+    }
     @Test func connectionReadyParamsDecodes() throws {
         let params = try JSONDecoder().decode(ConnectionReadyParams.self, from: Data(crJSON.utf8))
         #expect(params.protocolVersion == "1.0")
