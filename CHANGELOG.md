@@ -4,6 +4,11 @@ All notable changes to PatternSpaceSDK will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows semantic versioning.
 
+## [Unreleased]
+
+### Documentation
+- `Documentation/Protocol.md` describes PatternSpace 2.6.0 host behaviour: measurement range per platform, DeckLink SDI output, and the `-32009` reasons. No code or protocol version change.
+
 ## [1.4.0] - 2026-12-07
 
 ### Added

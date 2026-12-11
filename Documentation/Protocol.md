@@ -447,6 +447,40 @@ Sets the host-global measurement range to the open-string value `full` or
 Legal range assumes full-range source values. Do not legal-encode in both the
 source and PatternSpace, or the signal will be encoded twice.
 
+Hosts differ in what they accept:
+
+- macOS stores the range for the selected screen.
+- PatternSpace for iOS and tvOS always outputs full range. From app version
+  2.6.0, `full` succeeds and `legal` fails with `outputColorPresetUnsupported`
+  and `reason: "unsupportedPlatform"`. Earlier versions reject both.
+- macOS with DeckLink SDI selected: see below.
+
+### DeckLink SDI output (macOS)
+
+The SDI format fixes the signal, so the screen settings do not apply. From app
+version 2.6.0:
+
+- `device.status` and `display.list` omit `selectedDisplayId`, and every display
+  entry has `selected: false`.
+- `selectedMeasurementRange` is the range of the SDI format: `legal` for a
+  video-range format, `full` for a full-range one, and `legal` when no signal is
+  configured.
+- `display.setMeasurementRange` succeeds for any listed display and stores
+  nothing. It returns the SDI range, whatever was requested, and omits
+  `selectedDisplayId`. An unknown `displayId` still fails with `displayNotFound`.
+- `display.setOutputColorPreset` stores the screen preset, which has no effect on
+  SDI.
+
+SDI values:
+
+- Declare the container's bit depth in patch requests: 12 for an R12L format,
+  10 otherwise. SDI accepts 8, 10 and 12.
+- Send full-range values. The host does the legal encoding for video-range
+  formats.
+- Output that is not confirmed within 2 seconds fails, and later requests fail
+  with `reason: "outputRecoveryRequired"` until the output is recovered on the
+  Mac.
+
 ## Output Methods
 
 Output methods blank and restore the host output on purpose (for example, black between measurements while a calibration run is paused) and report who owns the content underneath. They have the same trust boundary as the `pattern.*` write methods: the connection must have passed token authentication, and the JSON source must be active (`sourceNotActive`, `-32005`, otherwise). The server attaches the sending connection's identity to each request; it is never read from params, and requests from an evicted or closed connection cannot change output.
@@ -557,7 +591,7 @@ PatternSpace-specific JSON-RPC error codes:
 | `-32006` | `rateLimitExceeded` | Too many requests in the current rate-limit window. |
 | `-32007` | `displayNotFound` | Unknown display id. |
 | `-32008` | `peakWhiteOutOfRange` | Peak White outside the accepted range. |
-| `-32009` | `notAuthorized` | Not authorized, including Pro entitlement failures. |
+| `-32009` | `notAuthorized` | Not authorized. Check `error.data.reason`: `requiresPro` (Pro feature), `evaluationLimitReached` (free rendering allowance used up) or `staleConnection` (evicted, closed or stopped connection; reconnect). |
 | `-32011` | `displaySelectionMismatch` | Write target does not match the selected output. |
 | `-32012` | `outputColorPresetUnsupported` | Unknown or unsupported output color preset. |
 | `-32013` | `outputNotConfirmed` | Output blank failed, or the selected output state is unknown. |
