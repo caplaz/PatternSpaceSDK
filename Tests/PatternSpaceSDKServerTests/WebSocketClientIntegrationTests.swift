@@ -276,6 +276,105 @@ import PatternSpaceSDKCore
         #expect(status.sourceActive)
     }
 
+    @Test func lutUploadRoundTripsOverRealWebSocket() async throws {
+        let port: UInt16 = 18_799
+        let delegate = MockDelegate()
+        delegate.capabilitiesResult = capabilitiesWithProtocol14Features()
+        let server = makeServer(delegate: delegate)
+        try server.start(port: port, deviceName: "LUT upload test")
+        defer { server.stop() }
+        let client = makeClient(port: port, token: "test-token")
+        client.connect()
+        defer { client.disconnect() }
+
+        let rgb = ramp(size: 65)
+        let expected = try LUTUploadEncoding.payload(rgb: rgb, size: 65)
+        let hash = LUTUploadEncoding.sha256Hex(expected)
+
+        let started = ContinuousClock.now
+        let status = try await client.calibration.uploadLUT(size: 65, rgb: rgb,
+                                                            name: "ramp.cube", apply: false)
+        let elapsed = ContinuousClock.now - started
+        print("65³ LUT upload took \(elapsed) (\(delegate.lutChunkIndexes.count) chunks)")
+
+        #expect(elapsed < .seconds(10))
+        #expect(delegate.lutUploadBytes == expected)
+        #expect(delegate.lutChunkIndexes == Array(0..<74))
+        #expect(delegate.lutCommittedHash == hash)
+        #expect(status.state == "active")
+    }
+
+    @Test func repeatUploadIsCached() async throws {
+        let port: UInt16 = 18_800
+        let delegate = MockDelegate()
+        delegate.capabilitiesResult = capabilitiesWithProtocol14Features()
+        let server = makeServer(delegate: delegate)
+        try server.start(port: port, deviceName: "LUT cache test")
+        defer { server.stop() }
+        let client = makeClient(port: port, token: "test-token")
+        client.connect()
+        defer { client.disconnect() }
+
+        let rgb = ramp(size: 17)
+        let hash = LUTUploadEncoding.sha256Hex(try LUTUploadEncoding.payload(rgb: rgb, size: 17))
+        delegate.lutCachedHashes.insert(hash)
+
+        let status = try await client.calibration.uploadLUT(size: 17, rgb: rgb,
+                                                            name: "ramp.cube", apply: false)
+
+        #expect(status.state == "active")
+        #expect(delegate.uploadLUTChunkCalls.isEmpty)
+        #expect(delegate.lutCommittedHash == hash)
+        #expect(delegate.commitLUTUploadCalls.first?.uploadId == nil)
+    }
+
+    @Test func sdiCodeMappingRoundTripsOverRealWebSocket() async throws {
+        let port: UInt16 = 18_801
+        let delegate = MockDelegate()
+        delegate.capabilitiesResult = capabilitiesWithProtocol14Features()
+        let server = makeServer(delegate: delegate)
+        try server.start(port: port, deviceName: "SDI mapping test")
+        defer { server.stop() }
+        let client = makeClient(port: port, token: "test-token")
+        client.connect()
+        defer { client.disconnect() }
+
+        let mapping = try await client.output.setSDICodeMapping(.direct)
+        #expect(mapping == .direct)
+        #expect(delegate.setSDICodeMappingCalls == [SetSDICodeMappingParams(mapping: .direct)])
+    }
+
+    /// Capabilities of a host that speaks protocol 1.4.
+    private func capabilitiesWithProtocol14Features() -> CapabilitiesResult {
+        CapabilitiesResult(
+            protocolVersion: PatternSpaceProtocolMetadata.protocolVersion,
+            app: AppMetadata(name: "PatternSpace", version: "1.1.0", build: "123"),
+            sdkVersion: PatternSpaceProtocolMetadata.sdkVersion,
+            platform: .macOS,
+            authRequired: true,
+            namespaces: ["capabilities": ["list"]],
+            features: CapabilityFeatures(
+                events: true,
+                displayInventory: true,
+                peakWhiteControl: true,
+                outputColorPresets: true,
+                measurementRange: false,
+                catalogPatterns: true,
+                customICCBuilder: false,
+                httpBridge: false,
+                sdiDirectCodes: true,
+                calibrationLUTUpload: true
+            ),
+            outputBlank: true
+        )
+    }
+
+    /// A deterministic ramp of `size³` RGB samples, in `0...1`.
+    private func ramp(size: Int) -> [Float] {
+        let count = 3 * size * size * size
+        return (0..<count).map { Float($0 % 1000) / 1000 }
+    }
+
     private func upgradeRequest(token: String) -> String {
         "GET /patternspace HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\n"
             + "Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"

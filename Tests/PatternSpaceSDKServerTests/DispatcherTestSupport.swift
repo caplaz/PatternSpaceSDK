@@ -103,6 +103,14 @@ final class MockDelegate: PatternSpaceServerDelegate, @unchecked Sendable {
     var calibrationLUTStatus = CalibrationLUTStatus(state: "active", name: "a.cube",
                                                      checksum: "ab", blockedReason: nil,
                                                      sdiOutput: nil)
+    /// The bytes the fake host has received for the open upload.
+    var lutUploadBytes = Data()
+    /// The chunk indexes the fake host received, in arrival order.
+    var lutChunkIndexes: [Int] = []
+    /// Hashes the fake host answers `cached: true` for.
+    var lutCachedHashes: Set<String> = []
+    /// The hash the fake host committed.
+    var lutCommittedHash: String?
 
     func setSDICodeMapping(_ params: SetSDICodeMappingParams, context: OutputRequestContext) async throws -> SetSDICodeMappingResult {
         record("mapping", context)
@@ -113,6 +121,12 @@ final class MockDelegate: PatternSpaceServerDelegate, @unchecked Sendable {
     func beginLUTUpload(_ params: BeginLUTUploadParams, context: OutputRequestContext) async throws -> BeginLUTUploadResult {
         record("begin", context)
         beginLUTUploadCalls.append(params)
+        if lutCachedHashes.contains(params.sha256) {
+            return BeginLUTUploadResult(cached: true, uploadId: nil,
+                                        chunkCount: nil, chunkBytes: nil)
+        }
+        lutUploadBytes = Data()
+        lutChunkIndexes = []
         return BeginLUTUploadResult(cached: false, uploadId: "upload-1",
                                     chunkCount: CalibrationLUTLimits.chunkCount(size: params.size),
                                     chunkBytes: CalibrationLUTLimits.chunkBytes)
@@ -121,12 +135,17 @@ final class MockDelegate: PatternSpaceServerDelegate, @unchecked Sendable {
     func uploadLUTChunk(_ params: UploadLUTChunkParams, context: OutputRequestContext) async throws -> UploadLUTChunkResult {
         record("chunk", context)
         uploadLUTChunkCalls.append(params)
-        return UploadLUTChunkResult(received: params.data.count)
+        if let data = Data(base64Encoded: params.data) {
+            lutUploadBytes.append(data)
+        }
+        lutChunkIndexes.append(params.index)
+        return UploadLUTChunkResult(received: lutUploadBytes.count)
     }
 
     func commitLUTUpload(_ params: CommitLUTUploadParams, context: OutputRequestContext) async throws -> CalibrationLUTStatusResult {
         record("commit", context)
         commitLUTUploadCalls.append(params)
+        lutCommittedHash = params.sha256
         return CalibrationLUTStatusResult(calibrationLUT: calibrationLUTStatus)
     }
 
