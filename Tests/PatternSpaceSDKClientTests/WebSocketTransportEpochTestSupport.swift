@@ -117,6 +117,8 @@ final class TestWebSocketServer: @unchecked Sendable {
     private let lock = NSLock()
     private var connections: [NWConnection] = []
     private var requests: [Int: [String]] = [:]
+    private var requestObjects: [Int: [[String: Any]]] = [:]
+    private var responder: (@Sendable ([String: Any]) -> String?)?
     let port: UInt16
 
     private init(listener: NWListener, port: UInt16) {
@@ -182,6 +184,15 @@ final class TestWebSocketServer: @unchecked Sendable {
 
     func requestIDs(on index: Int) -> [String] { lock.withLock { requests[index] ?? [] } }
 
+    /// Every request received on `index`, as raw JSON objects.
+    func receivedRequests(on index: Int) -> [[String: Any]] { lock.withLock { requestObjects[index] ?? [] } }
+
+    /// Installs a scripted host: it is called for every request and returns the
+    /// raw JSON-RPC response to send back, or nil to stay silent.
+    func setResponder(_ responder: (@Sendable ([String: Any]) -> String?)?) {
+        lock.withLock { self.responder = responder }
+    }
+
     func send(_ text: String, to index: Int) {
         let connection = lock.withLock { connections[index] }
         let metadata = NWProtocolWebSocket.Metadata(opcode: .text)
@@ -222,9 +233,16 @@ final class TestWebSocketServer: @unchecked Sendable {
         connection.receiveMessage { [weak self] data, _, _, error in
             guard let self, error == nil else { return }
             if let data,
-               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let id = object["id"] as? String {
-                self.lock.withLock { self.requests[index, default: []].append(id) }
+               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                let id = object["id"] as? String
+                if let id {
+                    self.lock.withLock { self.requests[index, default: []].append(id) }
+                }
+                self.lock.withLock { self.requestObjects[index, default: []].append(object) }
+                let handler = self.lock.withLock { self.responder }
+                if let handler, let response = handler(object) {
+                    self.send(response, to: index)
+                }
             }
             if data != nil { self.receive(on: connection, index: index) }
         }

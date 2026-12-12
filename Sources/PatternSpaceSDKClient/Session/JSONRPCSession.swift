@@ -11,7 +11,21 @@ final class JSONRPCSession: @unchecked Sendable {
 
     private var pending: [String: Pending] = [:]
     private let lock = NSLock()
+    private var cachedCapabilities: CapabilitiesResult?
     var onNotification: ((String, JSONValue?) -> Void)?
+
+    /// Returns the host's capabilities, fetching them once per client.
+    ///
+    /// The feature checks in the client namespaces use this, so a client that
+    /// asks about several features still reads `capabilities.list` once.
+    func cachedCapabilities(via transport: WebSocketTransport) async throws -> CapabilitiesResult {
+        if let cached = lock.withLock({ cachedCapabilities }) { return cached }
+        let result = try await send(method: "capabilities.list", params: EmptyParams(), via: transport)
+        let decoded = try JSONDecoder().decode(CapabilitiesResult.self,
+                                               from: JSONEncoder().encode(result))
+        lock.withLock { cachedCapabilities = decoded }
+        return decoded
+    }
 
     func send<P: Encodable>(method: String, params: P, via transport: WebSocketTransport) async throws -> JSONValue {
         let id = UUID().uuidString
@@ -80,3 +94,6 @@ private struct OutgoingRequest<P: Encodable>: Encodable {
     let method: String
     let params: P
 }
+
+/// Parameters for a method that takes none.
+struct EmptyParams: Encodable {}

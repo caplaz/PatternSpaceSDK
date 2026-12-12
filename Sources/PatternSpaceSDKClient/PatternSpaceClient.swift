@@ -22,13 +22,17 @@ public struct PatternSpaceService: Sendable {
 }
 
 /// Errors raised by the high-level PatternSpace client.
-public enum PatternSpaceClientError: Error, LocalizedError, Sendable {
+public enum PatternSpaceClientError: Error, LocalizedError, Equatable, Sendable {
     /// The WebSocket transport disconnected while a request was pending.
     case disconnected
+
+    /// The host does not support the feature the call needs.
+    case featureUnavailable(String)
 
     public var errorDescription: String? {
         switch self {
         case .disconnected: return "The server closed the connection"
+        case .featureUnavailable(let feature): return "The host does not support \(feature)"
         }
     }
 }
@@ -53,6 +57,9 @@ public final class PatternSpaceClient: @unchecked Sendable {
 
     /// Output blank and resume methods.
     public let output: OutputNamespace
+
+    /// Calibration LUT upload methods.
+    public let calibration: CalibrationNamespace
 
     private let service: PatternSpaceService
     private let token: String?
@@ -90,6 +97,7 @@ public final class PatternSpaceClient: @unchecked Sendable {
         display = DisplayNamespace(session: session, transport: transport)
         capabilities = CapabilitiesNamespace(session: session, transport: transport)
         output = OutputNamespace(session: session, transport: transport)
+        calibration = CalibrationNamespace(session: session, transport: transport)
 
         // Both callbacks run on the transport's serial queue, so responses,
         // notifications and disconnects are handled in socket order.
