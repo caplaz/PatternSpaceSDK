@@ -1,4 +1,5 @@
 // Sources/PatternSpaceSDKServer/Dispatch/InputValidator.swift
+import Foundation
 import PatternSpaceSDKCore
 
 /// Validation helpers shared by JSON-RPC dispatch handlers.
@@ -75,5 +76,55 @@ public enum InputValidator {
         guard value.isFinite else {
             throw PSDispatchError(.invalidParams, message: "peakWhite must be a finite number")
         }
+    }
+
+    // MARK: - Calibration LUT upload
+
+    /// Validates a calibration LUT cube size.
+    ///
+    /// The protocol accepts 17, 33 and 65 samples per edge.
+    public static func lutSize(_ value: Int) throws -> Int {
+        guard CalibrationLUTLimits.sizes.contains(value) else {
+            throw lutError(reason: "badSize", message: "size must be one of \(CalibrationLUTLimits.sizes)")
+        }
+        return value
+    }
+
+    /// Validates a SHA-256 digest of the LUT payload.
+    ///
+    /// The protocol carries lowercase hex only, so an uppercase digest is
+    /// rejected rather than silently normalised.
+    public static func lowercaseSHA256(_ value: String) throws -> String {
+        let bytes = Array(value.utf8)
+        let isLowercaseHex = bytes.count == 64 && bytes.allSatisfy { byte in
+            (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
+                || (UInt8(ascii: "a")...UInt8(ascii: "f")).contains(byte)
+        }
+        guard isLowercaseHex else {
+            throw lutError(reason: "badHash", message: "sha256 must be 64 lowercase hex characters")
+        }
+        return value
+    }
+
+    /// Decodes and validates one uploaded LUT chunk.
+    ///
+    /// A chunk carries whole RGB samples, so its decoded length is a multiple of
+    /// 12 bytes, and it must fit inside a single WebSocket frame.
+    public static func lutChunk(base64: String) throws -> Data {
+        guard let data = Data(base64Encoded: base64), !data.isEmpty else {
+            throw lutError(reason: "badChunk", message: "data must be base64")
+        }
+        guard data.count % 12 == 0 else {
+            throw lutError(reason: "badChunk", message: "data must hold whole RGB samples")
+        }
+        guard data.count <= CalibrationLUTLimits.chunkBytes else {
+            throw lutError(reason: "badChunk", message: "data must not exceed \(CalibrationLUTLimits.chunkBytes) bytes")
+        }
+        return data
+    }
+
+    /// Builds the `invalidParams` error the calibration LUT calls report.
+    private static func lutError(reason: String, message: String) -> PSDispatchError {
+        PSDispatchError(.invalidParams, message: message, data: .object(["reason": .string(reason)]))
     }
 }

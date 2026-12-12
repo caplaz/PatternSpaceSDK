@@ -59,6 +59,11 @@ final class MockDelegate: PatternSpaceServerDelegate, @unchecked Sendable {
     var clearContexts: [OutputRequestContext] { contexts("clear") }
     var blankContexts: [OutputRequestContext] { contexts("blank") }
     var resumeContexts: [OutputRequestContext] { contexts("resume") }
+    var mappingContexts: [OutputRequestContext] { contexts("mapping") }
+    var beginContexts: [OutputRequestContext] { contexts("begin") }
+    var chunkContexts: [OutputRequestContext] { contexts("chunk") }
+    var commitContexts: [OutputRequestContext] { contexts("commit") }
+    var clearLUTContexts: [OutputRequestContext] { contexts("clearLUT") }
 
     func displayPattern(id: String, context: OutputRequestContext) async throws {
         record("pattern", context)

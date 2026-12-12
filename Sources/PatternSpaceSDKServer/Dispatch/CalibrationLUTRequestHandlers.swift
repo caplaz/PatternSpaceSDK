@@ -15,7 +15,8 @@ extension JSONRPCDispatcher {
     func handleSetSDICodeMapping(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
         let obj = params?.object ?? [:]
         guard let raw = obj["mapping"]?.string, let mapping = SDICodeMapping(rawValue: raw) else {
-            throw PSDispatchError(.invalidParams, message: "mapping must be 'standard' or 'direct'")
+            throw PSDispatchError(.invalidParams, message: "mapping must be 'standard' or 'direct'",
+                                  data: .object(["reason": .string("badMapping")]))
         }
         guard let result = try await delegate?.setSDICodeMapping(
             SetSDICodeMappingParams(mapping: mapping), context: context
@@ -35,8 +36,10 @@ extension JSONRPCDispatcher {
         guard let sha256 = obj["sha256"]?.string else {
             throw PSDispatchError(.invalidParams, message: "sha256 (string) is required")
         }
+        let validSize = try InputValidator.lutSize(size)
+        let validHash = try InputValidator.lowercaseSHA256(sha256)
         guard let result = try await delegate?.beginLUTUpload(
-            BeginLUTUploadParams(size: size, sha256: sha256), context: context
+            BeginLUTUploadParams(size: validSize, sha256: validHash), context: context
         ) else {
             throw PSDispatchError(.internalError)
         }
@@ -51,9 +54,14 @@ extension JSONRPCDispatcher {
         guard let index = obj["index"]?.int else {
             throw PSDispatchError(.invalidParams, message: "index (int) is required")
         }
+        guard index >= 0 else {
+            throw PSDispatchError(.invalidParams, message: "index must not be negative",
+                                  data: .object(["reason": .string("outOfOrder")]))
+        }
         guard let data = obj["data"]?.string else {
             throw PSDispatchError(.invalidParams, message: "data (string) is required")
         }
+        _ = try InputValidator.lutChunk(base64: data)
         guard let result = try await delegate?.uploadLUTChunk(
             UploadLUTChunkParams(uploadId: uploadId, index: index, data: data), context: context
         ) else {
@@ -67,10 +75,11 @@ extension JSONRPCDispatcher {
         guard let sha256 = obj["sha256"]?.string else {
             throw PSDispatchError(.invalidParams, message: "sha256 (string) is required")
         }
+        let validHash = try InputValidator.lowercaseSHA256(sha256)
         guard let result = try await delegate?.commitLUTUpload(
             CommitLUTUploadParams(
                 uploadId: obj["uploadId"]?.string,
-                sha256: sha256,
+                sha256: validHash,
                 name: obj["name"]?.string,
                 apply: obj["apply"]?.bool
             ),
