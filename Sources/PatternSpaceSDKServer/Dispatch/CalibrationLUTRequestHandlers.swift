@@ -76,12 +76,17 @@ extension JSONRPCDispatcher {
             throw PSDispatchError(.invalidParams, message: "sha256 (string) is required")
         }
         let validHash = try InputValidator.lowercaseSHA256(sha256)
+        // A field that is present but of the wrong type is a malformed request, not an absent
+        // field: `"apply": "true"` must not pass for an unset `apply`.
+        let uploadId = try optionalString(obj, "uploadId")
+        let name = try optionalString(obj, "name")
+        let apply = try optionalBool(obj, "apply")
         guard let result = try await delegate?.commitLUTUpload(
             CommitLUTUploadParams(
-                uploadId: obj["uploadId"]?.string,
+                uploadId: uploadId,
                 sha256: validHash,
-                name: obj["name"]?.string,
-                apply: obj["apply"]?.bool
+                name: name,
+                apply: apply
             ),
             context: context
         ) else {
@@ -96,5 +101,28 @@ extension JSONRPCDispatcher {
             throw PSDispatchError(.internalError)
         }
         return try encodeToJSONValue(result)
+    }
+
+    // MARK: - Optional parameters
+
+    /// Reads an optional string parameter.
+    ///
+    /// A missing field and an explicit `null` are the same thing; a field of the wrong type is
+    /// a malformed request.
+    private func optionalString(_ obj: [String: JSONValue], _ key: String) throws -> String? {
+        guard let value = obj[key], value != .null else { return nil }
+        guard let string = value.string else {
+            throw PSDispatchError(.invalidParams, message: "\(key) (string) is required when present")
+        }
+        return string
+    }
+
+    /// Reads an optional boolean parameter.
+    private func optionalBool(_ obj: [String: JSONValue], _ key: String) throws -> Bool? {
+        guard let value = obj[key], value != .null else { return nil }
+        guard let bool = value.bool else {
+            throw PSDispatchError(.invalidParams, message: "\(key) (bool) is required when present")
+        }
+        return bool
     }
 }

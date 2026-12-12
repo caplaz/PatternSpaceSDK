@@ -142,6 +142,43 @@ final class UnimplementedProtocol14Host: PatternSpaceServerDelegate, @unchecked 
         #expect(mock.commitLUTUploadCalls.isEmpty)
     }
 
+    @Test func commitRejectsAMalformedOptionalField() async throws {
+        let mock = MockDelegate()
+        let d = JSONRPCDispatcher(delegate: mock)
+        let malformed: [(String, String)] = [
+            ("uploadId", #"{"sha256":"\#(validHash)","uploadId":7}"#),
+            ("name", #"{"sha256":"\#(validHash)","name":42}"#),
+            ("apply", #"{"sha256":"\#(validHash)","apply":"true"}"#),
+        ]
+
+        for (field, params) in malformed {
+            let resp = await d.dispatch(request(
+                method: "calibration.commitLUTUpload", params: params
+            ), context: testContext)
+
+            #expect(try errorCode(resp) == .int(-32602), "field: \(field)")
+            #expect(mock.commitLUTUploadCalls.isEmpty, "field: \(field)")
+        }
+    }
+
+    @Test func commitAcceptsAbsentAndNullOptionalFields() async throws {
+        let mock = MockDelegate()
+        let d = JSONRPCDispatcher(delegate: mock)
+        let accepted: [(String, String)] = [
+            ("absent", #"{"sha256":"\#(validHash)"}"#),
+            ("null", #"{"sha256":"\#(validHash)","uploadId":null,"name":null,"apply":null}"#),
+        ]
+
+        for (label, params) in accepted {
+            let resp = await d.dispatch(request(
+                method: "calibration.commitLUTUpload", params: params
+            ), context: testContext)
+
+            #expect(try responseObject(from: resp).object?["result"] != nil, "case: \(label)")
+        }
+        #expect(mock.commitLUTUploadCalls.count == accepted.count)
+    }
+
     // MARK: - Chunk validation
 
     @Test func chunkRejectsNonBase64() async throws {
