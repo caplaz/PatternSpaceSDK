@@ -271,12 +271,26 @@ let status = try await client.calibration.uploadLUT(
 )
 
 print(status.state)      // "active"
-print(status.checksum)   // the host's SHA-256 of the stored LUT
+print(status.checksum)   // the host's SHA-256 of the stored payload bytes
 ```
 
 The client reads `capabilities.list` once per connection and throws
 `PatternSpaceClientError.featureUnavailable` before sending anything when the
-host does not support the upload.
+host does not support the upload. After a reconnect it reads the capabilities
+again, because the next host may be a different version.
+
+The client also refuses to send a chunk it knows the host cannot accept: a
+chunk that is empty, that does not hold whole RGB samples, that carries a
+negative index, or that is larger than 45,000 bytes is rejected with
+`PatternSpaceClientError.invalidArgument` before anything goes out. A chunk
+larger than the limit would not fit one WebSocket frame once base64 and the
+JSON envelope are added, and the host drops a fragmented message.
+
+A host failure reaches the caller with its reason intact: the error is a
+`PSDispatchError` and its `reason` holds the `data.reason` from the wire
+(`badHash`, `badChunk`, …). A host that answers something the protocol does not
+allow — a `begin` without an upload id, for instance — is reported as
+`PatternSpaceClientError.invalidResponse`.
 
 To clear a LUT later:
 

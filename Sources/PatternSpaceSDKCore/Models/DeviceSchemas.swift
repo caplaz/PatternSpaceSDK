@@ -61,7 +61,10 @@ public struct CalibrationLUTStatus: Codable, Sendable, Equatable {
     /// File name of the loaded LUT, if any.
     public let name: String?
 
-    /// SHA-256 of the LUT file, lowercase hex.
+    /// SHA-256 of the LUT's payload bytes, lowercase hex.
+    ///
+    /// The payload is the little-endian Float32 RGB cube the upload carries, so the checksum
+    /// is the same digest the upload is addressed by.
     public let checksum: String?
 
     /// `needsPro`, `needsDeviceNativeOrSDI` or `deviceNativeUnavailable` when the state is `blocked`.

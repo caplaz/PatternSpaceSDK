@@ -102,7 +102,7 @@ Protocol `1.4` adds two optional feature flags:
 | `sdiDirectCodes` | The host can put client values on SDI without legal-range encoding. Check it before calling `output.setSDICodeMapping`. |
 | `calibrationLUTUpload` | The host accepts chunked calibration LUT uploads. Check it before calling the `calibration.*` methods. |
 
-Both are absent from hosts that speak protocol `1.3` or earlier, so a client must read "absent" as "unsupported". The Swift client reads `capabilities.list` once per client and throws `PatternSpaceClientError.featureUnavailable` before sending a call the host does not support; a host that advertises a flag it does not implement answers `methodNotFound`, which the client maps to the same error.
+Both are absent from hosts that speak protocol `1.3` or earlier, so a client must read "absent" as "unsupported". The Swift client reads `capabilities.list` once per connection and throws `PatternSpaceClientError.featureUnavailable` before sending a call the host does not support; a host that advertises a flag it does not implement answers `methodNotFound`, which the client maps to the same error. After a reconnect the client reads the capabilities again, because the next host may be a different version.
 
 ## Pattern Methods
 
@@ -611,7 +611,7 @@ The `output` field is absent from hosts that do not report it.
 | --- | --- | --- |
 | `state` | string | `off`, `active` or `blocked`. Open string: clients must accept unknown values. |
 | `name` | string or null | File name of the loaded LUT; `null` when no LUT is loaded. |
-| `checksum` | string or null | SHA-256 of the LUT file, lowercase hex; `null` when no LUT is loaded. |
+| `checksum` | string or null | SHA-256 of the LUT's payload bytes, lowercase hex; `null` when no LUT is loaded. |
 | `blockedReason` | string or null | `needsPro`, `needsDeviceNativeOrSDI` or `deviceNativeUnavailable` when the state is `blocked`; `null` otherwise. Open string. |
 | `sdiOutput` | string or null | SDI only: `pending`, `confirmed`, `notConfirmed` or `blanked`; `null` away from SDI. Open string. |
 
