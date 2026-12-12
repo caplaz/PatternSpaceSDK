@@ -22,6 +22,11 @@ enum JSONRPCRoute: String, CaseIterable {
     case displaySetMeasurementRange = "display.setMeasurementRange"
     case outputBlank = "output.blank"
     case outputResume = "output.resume"
+    case outputSetSDICodeMapping = "output.setSDICodeMapping"
+    case calibrationBeginLUTUpload = "calibration.beginLUTUpload"
+    case calibrationUploadLUTChunk = "calibration.uploadLUTChunk"
+    case calibrationCommitLUTUpload = "calibration.commitLUTUpload"
+    case calibrationClearLUT = "calibration.clearLUT"
 
     var namespace: String {
         rawValue.split(separator: ".", maxSplits: 1).map(String.init)[0]
@@ -135,6 +140,11 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         case .displaySetMeasurementRange: return try await handleSetMeasurementRange(params)
         case .outputBlank: return try await handleOutputBlank(params, context: context)
         case .outputResume: return try await handleOutputResume(params, context: context)
+        case .outputSetSDICodeMapping: return try await handleSetSDICodeMapping(params, context: context)
+        case .calibrationBeginLUTUpload: return try await handleBeginLUTUpload(params, context: context)
+        case .calibrationUploadLUTChunk: return try await handleUploadLUTChunk(params, context: context)
+        case .calibrationCommitLUTUpload: return try await handleCommitLUTUpload(params, context: context)
+        case .calibrationClearLUT: return try await handleClearLUT(params, context: context)
         }
     }
 
@@ -393,7 +403,7 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         (try? JSONEncoder().encode(value)) ?? Data()
     }
 
-    private func encodeToJSONValue<T: Encodable>(_ value: T) throws -> JSONValue {
+    func encodeToJSONValue<T: Encodable>(_ value: T) throws -> JSONValue {
         let data = try JSONEncoder().encode(value)
         return try JSONDecoder().decode(JSONValue.self, from: data)
     }

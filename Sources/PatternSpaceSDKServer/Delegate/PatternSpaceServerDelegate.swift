@@ -40,6 +40,37 @@ public protocol PatternSpaceServerDelegate: AnyObject, Sendable {
     /// Hosts without blank support must throw `PSDispatchError(.methodNotFound)`.
     func resumeOutput(context: OutputRequestContext) async throws -> OutputStatus
 
+    /// Switches the connection between standard legal-range encoding and direct
+    /// SDI codes (`output.setSDICodeMapping`).
+    ///
+    /// The mapping applies to the current connection only. Hosts without SDI
+    /// output, or without the feature, must throw `PSDispatchError(.methodNotFound)`.
+    func setSDICodeMapping(_ params: SetSDICodeMappingParams, context: OutputRequestContext) async throws -> SetSDICodeMappingResult
+
+    /// Opens a calibration LUT upload session (`calibration.beginLUTUpload`).
+    ///
+    /// The host owns the session, keyed by `context.clientID`, and answers
+    /// `cached: true` when it already holds the payload for that hash.
+    /// Hosts without LUT upload support must throw `PSDispatchError(.methodNotFound)`.
+    func beginLUTUpload(_ params: BeginLUTUploadParams, context: OutputRequestContext) async throws -> BeginLUTUploadResult
+
+    /// Accepts one chunk of an open calibration LUT upload (`calibration.uploadLUTChunk`).
+    ///
+    /// Hosts without LUT upload support must throw `PSDispatchError(.methodNotFound)`.
+    func uploadLUTChunk(_ params: UploadLUTChunkParams, context: OutputRequestContext) async throws -> UploadLUTChunkResult
+
+    /// Completes a calibration LUT upload and returns the resulting state
+    /// (`calibration.commitLUTUpload`).
+    ///
+    /// Hosts without LUT upload support must throw `PSDispatchError(.methodNotFound)`.
+    func commitLUTUpload(_ params: CommitLUTUploadParams, context: OutputRequestContext) async throws -> CalibrationLUTStatusResult
+
+    /// Removes the active calibration LUT and returns the resulting state
+    /// (`calibration.clearLUT`).
+    ///
+    /// Hosts without LUT upload support must throw `PSDispatchError(.methodNotFound)`.
+    func clearLUT(context: OutputRequestContext) async throws -> CalibrationLUTStatusResult
+
     // MARK: Read — always invoked
 
     /// Lists available patterns, optionally filtered by category and subcategory.
@@ -107,6 +138,29 @@ public protocol PatternSpaceServerDelegate: AnyObject, Sendable {
 public extension PatternSpaceServerDelegate {
     var supportsSignalSnapshot: Bool { false }
     var supportsSignalProbe: Bool { false }
+
+    /// Protocol 1.4 calls default to "not implemented", so a host that has not
+    /// adopted them answers `methodNotFound` instead of failing the request.
+    func setSDICodeMapping(_ params: SetSDICodeMappingParams, context: OutputRequestContext) async throws -> SetSDICodeMappingResult {
+        throw PSDispatchError(.methodNotFound)
+    }
+
+    func beginLUTUpload(_ params: BeginLUTUploadParams, context: OutputRequestContext) async throws -> BeginLUTUploadResult {
+        throw PSDispatchError(.methodNotFound)
+    }
+
+    func uploadLUTChunk(_ params: UploadLUTChunkParams, context: OutputRequestContext) async throws -> UploadLUTChunkResult {
+        throw PSDispatchError(.methodNotFound)
+    }
+
+    func commitLUTUpload(_ params: CommitLUTUploadParams, context: OutputRequestContext) async throws -> CalibrationLUTStatusResult {
+        throw PSDispatchError(.methodNotFound)
+    }
+
+    func clearLUT(context: OutputRequestContext) async throws -> CalibrationLUTStatusResult {
+        throw PSDispatchError(.methodNotFound)
+    }
+
     func signalSnapshot(context: OutputRequestContext) async throws -> SignalSnapshotResponse {
         throw PSDispatchError(.methodNotFound)
     }

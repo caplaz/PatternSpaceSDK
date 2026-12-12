@@ -87,6 +87,49 @@ final class MockDelegate: PatternSpaceServerDelegate, @unchecked Sendable {
         if let outputError { throw outputError }
         return outputStatus
     }
+
+    // MARK: - Protocol 1.4 calls
+
+    var setSDICodeMappingCalls: [SetSDICodeMappingParams] = []
+    var beginLUTUploadCalls: [BeginLUTUploadParams] = []
+    var uploadLUTChunkCalls: [UploadLUTChunkParams] = []
+    var commitLUTUploadCalls: [CommitLUTUploadParams] = []
+    var clearLUTCalls = 0
+    var calibrationLUTStatus = CalibrationLUTStatus(state: "active", name: "a.cube",
+                                                     checksum: "ab", blockedReason: nil,
+                                                     sdiOutput: nil)
+
+    func setSDICodeMapping(_ params: SetSDICodeMappingParams, context: OutputRequestContext) async throws -> SetSDICodeMappingResult {
+        record("mapping", context)
+        setSDICodeMappingCalls.append(params)
+        return SetSDICodeMappingResult(mapping: params.mapping)
+    }
+
+    func beginLUTUpload(_ params: BeginLUTUploadParams, context: OutputRequestContext) async throws -> BeginLUTUploadResult {
+        record("begin", context)
+        beginLUTUploadCalls.append(params)
+        return BeginLUTUploadResult(cached: false, uploadId: "upload-1",
+                                    chunkCount: CalibrationLUTLimits.chunkCount(size: params.size),
+                                    chunkBytes: CalibrationLUTLimits.chunkBytes)
+    }
+
+    func uploadLUTChunk(_ params: UploadLUTChunkParams, context: OutputRequestContext) async throws -> UploadLUTChunkResult {
+        record("chunk", context)
+        uploadLUTChunkCalls.append(params)
+        return UploadLUTChunkResult(received: params.data.count)
+    }
+
+    func commitLUTUpload(_ params: CommitLUTUploadParams, context: OutputRequestContext) async throws -> CalibrationLUTStatusResult {
+        record("commit", context)
+        commitLUTUploadCalls.append(params)
+        return CalibrationLUTStatusResult(calibrationLUT: calibrationLUTStatus)
+    }
+
+    func clearLUT(context: OutputRequestContext) async throws -> CalibrationLUTStatusResult {
+        record("clearLUT", context)
+        clearLUTCalls += 1
+        return CalibrationLUTStatusResult(calibrationLUT: calibrationLUTStatus)
+    }
     func listPatterns(category: String?, subcategory: String?) async throws -> [PatternInfo] {
         [PatternInfo(id: "Color-One-Red", name: "Red", category: "Color", subcategory: "Solid")]
     }
