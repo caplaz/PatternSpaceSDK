@@ -6,8 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-12
+
+### Added
+- `output.setSDICodeMapping` switches a connection between standard legal-range encoding and direct SDI codes (`standard`, `direct`). The mapping applies to the connection that sent it and affects `pattern.displayPatch` and `pattern.displayColor` only. The host reports the current mapping as the optional `sdiCodeMapping` field on `device.info`, `device.status` and `DeviceSnapshot`.
+- The `calibration` namespace uploads a calibration LUT: `calibration.beginLUTUpload`, `calibration.uploadLUTChunk`, `calibration.commitLUTUpload` and `calibration.clearLUT`. A LUT is a cube of 17, 33 or 65 samples per edge, transferred as little-endian Float32 RGB in `.cube` order (`12 · size³` bytes), hashed with SHA-256 and sent in 45,000-byte base64 chunks. The host addresses payloads by hash and answers `cached: true` when it already holds one.
+- `CalibrationNamespace.uploadLUT(size:rgb:name:apply:requestInterval:progress:)` in the Swift client validates the samples, encodes and hashes the payload, paces the chunks, honours the host's cache and stops at the first error.
+- `CalibrationNamespace.isUploadSupported()` and `OutputNamespace.isSDICodeMappingSupported()` report whether the host supports the new calls. They read `capabilities.list` once per client.
+- Optional `CapabilityFeatures.sdiDirectCodes` and `CapabilityFeatures.calibrationLUTUpload` flags. Both are absent from hosts that speak protocol `1.3` or earlier, so a client reads "absent" as "unsupported".
+- Optional `panelChange` object on `device.status` and `DeviceSnapshot` reports the panel transition that paused live output (`from`, `to`). Both fields are open strings: hosts report their own panel vocabulary and clients must accept values they do not know.
+
+### Changed
+- `PatternSpaceProtocolMetadata.sdkVersion` is now `1.5.0`; the JSON protocol is now `1.4`.
+- The package now targets macOS 13+, iOS 16+ and tvOS 16+. The upload helper paces its requests with `Duration` and `Task.sleep(for:)`, which need macOS 13. Clients on macOS 12, iOS 15 or tvOS 15 cannot adopt 1.5.0.
+- `PatternSpaceServerDelegate` gains five optional methods — `setSDICodeMapping`, `beginLUTUpload`, `uploadLUTChunk`, `commitLUTUpload` and `clearLUT`. Their defaults throw `methodNotFound`, so an existing delegate compiles unchanged and a host that has not adopted them answers `-32601`.
+- `PatternSpaceClientError` gains `featureUnavailable(String)`.
+
 ### Documentation
+- `Documentation/LUTUpload.md` is the integrator's guide: message order, chunking, hashing, pacing, failure reasons and a worked 17³ example with real bytes.
+- `Documentation/Protocol.md` documents the five new methods, the two feature flags, `sdiCodeMapping`, `panelChange` and the `data.reason` vocabulary.
 - `Documentation/Protocol.md` describes PatternSpace 2.6.0 host behaviour: measurement range per platform, DeckLink SDI output, and the `-32009` reasons. No code or protocol version change.
+- The README lists macOS 13+ under Requirements, shows `from: "1.5.0"` in the installation example, and describes the new namespaces.
 
 ## [1.4.0] - 2026-12-07
 

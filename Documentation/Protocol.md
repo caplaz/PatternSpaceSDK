@@ -17,7 +17,7 @@ Bonjour service type:
 _patternspace._tcp
 ```
 
-The server advertises `protocolVersion=1.3` and `authRequired=true|false` in the TXT record.
+The server advertises `protocolVersion=1.4` and `authRequired=true|false` in the TXT record.
 
 ## Authentication
 
@@ -63,17 +63,18 @@ Returns protocol, app, SDK, route, feature, platform, and auth metadata. Integra
   "jsonrpc": "2.0",
   "id": 0,
   "result": {
-    "protocolVersion": "1.3",
+    "protocolVersion": "1.4",
     "app": { "name": "PatternSpace", "version": "1.3.0", "build": "1" },
-    "sdkVersion": "1.4.0",
+    "sdkVersion": "1.5.0",
     "platform": "macOS",
     "authRequired": true,
     "namespaces": {
       "capabilities": ["list"],
       "device": ["info", "status"],
       "display": ["list", "setPeakWhite", "listOutputColorPresets", "getOutputColorPreset", "setOutputColorPreset", "setMeasurementRange"],
-      "output": ["blank", "resume"],
-      "pattern": ["display", "displayColor", "displayPatch", "clear", "list", "get"]
+      "output": ["blank", "resume", "setSDICodeMapping"],
+      "pattern": ["display", "displayColor", "displayPatch", "clear", "list", "get"],
+      "calibration": ["beginLUTUpload", "uploadLUTChunk", "commitLUTUpload", "clearLUT"]
     },
     "features": {
       "events": true,
@@ -83,7 +84,9 @@ Returns protocol, app, SDK, route, feature, platform, and auth metadata. Integra
       "measurementRange": true,
       "catalogPatterns": true,
       "customICCBuilder": false,
-      "httpBridge": false
+      "httpBridge": false,
+      "sdiDirectCodes": true,
+      "calibrationLUTUpload": true
     },
     "outputBlank": true
   }
@@ -91,6 +94,15 @@ Returns protocol, app, SDK, route, feature, platform, and auth metadata. Integra
 ```
 
 `outputBlank` is a top-level optional flag (absent from older hosts). Call `output.*` only when it is `true`. The SDK route manifest always lists the `output` namespace, so hosts that do not implement blanking reply `methodNotFound` (`-32601`) and omit `outputBlank`.
+
+Protocol `1.4` adds two optional feature flags:
+
+| Flag | Meaning |
+| --- | --- |
+| `sdiDirectCodes` | The host can put client values on SDI without legal-range encoding. Check it before calling `output.setSDICodeMapping`. |
+| `calibrationLUTUpload` | The host accepts chunked calibration LUT uploads. Check it before calling the `calibration.*` methods. |
+
+Both are absent from hosts that speak protocol `1.3` or earlier, so a client must read "absent" as "unsupported". The Swift client reads `capabilities.list` once per client and throws `PatternSpaceClientError.featureUnavailable` before sending a call the host does not support; a host that advertises a flag it does not implement answers `methodNotFound`, which the client maps to the same error.
 
 ## Pattern Methods
 
@@ -177,6 +189,8 @@ Gets metadata for one built-in pattern.
 
 Returns static device information such as name, resolution, color format, bit depth, HDR mode, refresh rate, and output range.
 
+Hosts with SDI output also report `sdiCodeMapping`: `standard` (client values are legal-range encoded) or `direct` (client values are written to SDI codes unchanged). The field is absent on hosts without SDI output.
+
 ### `device.status`
 
 Returns runtime state: current pattern id, JSON source activity, selected source/display, profile resolution, auth mode, connected client count, app version/build, SDK version, protocol version, selected output preset, EDR headroom, reference-white, and clip-onset diagnostics. Decoders should ignore unknown additive fields.
@@ -184,6 +198,15 @@ Returns runtime state: current pattern id, JSON source activity, selected source
 When the host reports output ownership and blank state, `device.status` includes an optional `output` object with the [`OutputStatus`](#outputstatus) shape.
 
 When the host applies a calibration LUT to patch output, `device.status` includes an optional `calibrationLUT` object with the [`CalibrationLUTStatus`](#calibrationlutstatus) shape. The same object appears on the `device.statusChanged` payload, so clients learn about LUT changes without polling.
+
+`device.status` also carries an optional `sdiCodeMapping` (see `device.info`) and an optional `panelChange` object:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `from` | string | The panel that was showing output before the change. |
+| `to` | string | The panel that is showing output after the change. |
+
+The host pauses live output when the panel showing it changes — a folded screen, a different panel of a dual-screen device, or a reconfigured display — and reports the transition until a new patch supersedes it. Both fields are open strings: hosts report their own panel vocabulary and clients must accept values they do not know. The object is absent when no panel change is pending.
 
 Protocol `1.2` no longer defines the legacy typed color-management mode fields. Hosts using output presets should report `outputColorPresetId` and `outputColorPresetImplementationStatus`.
 
@@ -485,7 +508,9 @@ SDI values:
 
 Output methods blank and restore the host output on purpose (for example, black between measurements while a calibration run is paused) and report who owns the content underneath. They have the same trust boundary as the `pattern.*` write methods: the connection must have passed token authentication, and the JSON source must be active (`sourceNotActive`, `-32005`, otherwise). The server attaches the sending connection's identity to each request; it is never read from params, and requests from an evicted or closed connection cannot change output.
 
-Neither method takes parameters. `params` may be absent, `{}`, or `[]`. Non-empty params, `null`, and scalar values return `invalidParams` (`-32602`).
+`output.setSDICodeMapping` is the exception: it configures the connection rather than writing output, so it does not require an active JSON source.
+
+`output.blank` and `output.resume` take no parameters. `params` may be absent, `{}`, or `[]`. Non-empty params, `null`, and scalar values return `invalidParams` (`-32602`). `output.setSDICodeMapping` takes a `mapping` object.
 
 ### `output.blank`
 
@@ -520,6 +545,30 @@ Blanks the output and returns the resulting [`OutputStatus`](#outputstatus).
 ### `output.resume`
 
 Cancels a pending or active blank, restores the underlying content, and returns the resulting `OutputStatus` after restoration is submitted. When nothing is blanked it is a no-op that returns the current status, unless the output state is unknown, which returns `outputNotConfirmed` (`-32013`). Neither method clears an unknown-output state; that requires explicit recovery on the host.
+
+### `output.setSDICodeMapping`
+
+Chooses how the connection's client values are encoded on SDI output. Protocol `1.4` adds the method; hosts that do not implement it answer `methodNotFound` (`-32601`) and omit the `sdiDirectCodes` capability flag.
+
+```json
+{ "jsonrpc": "2.0", "id": 21, "method": "output.setSDICodeMapping", "params": { "mapping": "direct" } }
+```
+
+```json
+{ "jsonrpc": "2.0", "id": 21, "result": { "mapping": "direct" } }
+```
+
+| Mapping | Meaning |
+| --- | --- |
+| `standard` | The host encodes client values the way it always has, which on SDI means legal-range encoding. |
+| `direct` | The host writes client values to SDI codes without legal-range encoding. |
+
+The SDK carries the switch; the code values the host produces are the host's contract, and a client that needs to reason about them must ask the host.
+
+- The mapping applies to the connection that sent the call. The host resets it when the connection closes, when the connection is evicted, when another source takes over, or when the output target changes.
+- The mapping affects `pattern.displayPatch` and `pattern.displayColor` only.
+- A host with SDI output only (macOS, Pro) supports it; other hosts answer `methodNotFound`.
+- An unknown `mapping` value fails with `invalidParams` (`-32602`) and `data.reason` `badMapping`.
 
 ### Success after supersession
 
@@ -576,7 +625,142 @@ The `output` field is absent from hosts that do not report it.
 }
 ```
 
-The object is read-only: the protocol exposes no route that loads, applies or clears a calibration LUT. It is absent from hosts that do not report it.
+The object is read-only. It reports the LUT the host holds; the routes that change it are in the next section.
+
+## Calibration LUT Methods
+
+Protocol `1.4` adds the `calibration` namespace, which uploads a calibration LUT to the host. The host owns the upload session, the stored LUT and the cache; the SDK holds no upload state.
+
+Check `capabilities.features.calibrationLUTUpload == true` before calling these methods. Hosts that do not implement them answer `methodNotFound` (`-32601`) and omit the flag.
+
+These calls configure the host rather than write output, so they do not require an active JSON source. They are still bound to the authenticated connection.
+
+### Payload format
+
+A LUT is a cube of `size³` RGB samples, each sample three Float32 values (red, green, blue). The transfer is little-endian Float32 in `.cube` order (red fastest), so the whole payload is `12 · size³` bytes and every sample must be finite and within `0…1`.
+
+| `size` | RGB samples | Payload bytes | Chunks |
+| --- | --- | --- | --- |
+| 17 | 14,739 | 58,956 | 2 |
+| 33 | 107,811 | 431,244 | 10 |
+| 65 | 823,875 | 3,295,500 | 74 |
+
+### Why the payload is chunked
+
+A WebSocket frame holds at most 65,536 bytes and the server drops fragmented messages, so every request must fit in one frame. A chunk carries exactly 45,000 raw bytes — a multiple of 12, so it holds whole RGB samples — which is 60,000 base64 characters and still fits with the JSON envelope. The host accepts 60 requests per second, so a client paces the chunks rather than sending them back to back: a 65³ upload is 76 requests and takes about three seconds at the SDK client's default 20 ms interval.
+
+### `calibration.beginLUTUpload`
+
+Opens an upload session for one payload.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 30,
+  "method": "calibration.beginLUTUpload",
+  "params": { "size": 17, "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }
+}
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 30,
+  "result": { "cached": false, "uploadId": "5F1C…", "chunkCount": 2, "chunkBytes": 45000 }
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `size` | integer | Cube size: 17, 33 or 65. |
+| `sha256` | string | Lowercase hex SHA-256 of the payload bytes. |
+| `cached` | boolean | The host already holds this payload; the client may skip straight to `calibration.commitLUTUpload`. |
+| `uploadId` | string or null | Host-minted session identifier; `null` when cached. |
+| `chunkCount` | integer or null | Chunks the host expects; `null` when cached. |
+| `chunkBytes` | integer or null | Raw bytes per chunk the host expects; `null` when cached. |
+
+The hash addresses the payload, so the host can recognise a LUT it already holds and skip the transfer.
+
+### `calibration.uploadLUTChunk`
+
+Sends one chunk. Chunks are sent in ascending `index` order, starting at 0.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 31,
+  "method": "calibration.uploadLUTChunk",
+  "params": { "uploadId": "5F1C…", "index": 0, "data": "AAAA…" }
+}
+```
+
+```json
+{ "jsonrpc": "2.0", "id": 31, "result": { "received": 45000 } }
+```
+
+`data` is the base64 of the chunk's raw bytes. `received` is the number of raw bytes the host has for this upload so far.
+
+### `calibration.commitLUTUpload`
+
+Completes the upload and returns the host's LUT state.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 32,
+  "method": "calibration.commitLUTUpload",
+  "params": {
+    "uploadId": "5F1C…",
+    "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    "name": "calibration.cube",
+    "apply": true
+  }
+}
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 32,
+  "result": {
+    "calibrationLUT": {
+      "state": "active",
+      "name": "calibration.cube",
+      "checksum": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "blockedReason": null,
+      "sdiOutput": "confirmed"
+    }
+  }
+}
+```
+
+`uploadId` is omitted when the host reported the payload as cached. `name` and `apply` are optional; `apply` asks the host to apply the LUT to patch output immediately, and the host reports the outcome through `calibrationLUT`.
+
+The host verifies the hash against the bytes it received. A mismatch fails the commit; the client should treat the upload as failed and start a new one.
+
+### `calibration.clearLUT`
+
+Removes the active LUT and returns the host's state. It takes no parameters.
+
+```json
+{ "jsonrpc": "2.0", "id": 33, "method": "calibration.clearLUT" }
+```
+
+### Failure reasons
+
+The `calibration.*` calls and `output.setSDICodeMapping` fail with `invalidParams` (`-32602`) and a `data.reason`:
+
+| Reason | Meaning |
+| --- | --- |
+| `badSize` | `size` is not 17, 33 or 65. |
+| `badHash` | `sha256` is not 64 lowercase hex characters. |
+| `badChunk` | `data` is not base64, is empty, does not hold whole RGB samples, or exceeds 45,000 decoded bytes. |
+| `outOfOrder` | The chunk `index` is negative. |
+| `badMapping` | The SDI `mapping` is neither `standard` nor `direct`. |
+
+A host that does not implement a call answers `methodNotFound` (`-32601`).
+
+See [Calibration LUT upload](LUTUpload.md) for a worked example.
 
 ## Errors
 
@@ -636,3 +820,5 @@ Sent when display inventory, selected display, Peak White values, or output pres
 - Maximum WebSocket payload size: 65,536 bytes
 - Client frames must be masked
 - Fragmented frames are not accepted in the initial implementation
+- Maximum 60 requests per second per connection; excess requests fail with `rateLimitExceeded` (`-32006`)
+- A calibration LUT chunk carries at most 45,000 raw bytes, which is 60,000 base64 characters

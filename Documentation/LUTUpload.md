@@ -1,0 +1,299 @@
+# Calibration LUT upload
+
+Protocol `1.4` lets a client upload a calibration LUT to a PatternSpace host.
+This note is the developer guide for integrators — it covers the message order,
+the chunking rules, the hashing rules, the pacing the host expects, the
+failure reasons, and a worked example with real bytes.
+
+The wire format is specified in [Protocol.md](Protocol.md); this note is the
+how-to.
+
+## Before you start
+
+Ask the host what it supports:
+
+```json
+{ "jsonrpc": "2.0", "id": 0, "method": "capabilities.list" }
+```
+
+The upload methods exist only when the host answers with:
+
+```json
+{ "features": { "calibrationLUTUpload": true } }
+```
+
+A host that does not implement the upload answers `methodNotFound`
+(`-32601`) to every `calibration.*` call. Check the flag once per connection
+and keep the answer; the flag does not change while the connection is open.
+
+The upload methods are configuration, not output writes: they work while the
+JSON source is inactive. They are still bound to the authenticated connection,
+so a client that is evicted has to reconnect and start again. A host that
+keeps upload sessions discards the session for a connection when the server's
+`onClientDisconnected` callback reports it.
+
+## The payload
+
+A LUT is a cube of `size³` RGB samples. Each sample is three Float32 values
+in red, green, blue order, and the samples are laid out in `.cube` order —
+red varies fastest, then green, then blue.
+
+The payload is the samples as **little-endian Float32**, with no header, no
+padding and no `.cube` text:
+
+```text
+payload = float32le(r₀) float32le(g₀) float32le(b₀) float32le(r₁) …
+```
+
+Total size is `12 · size³` bytes:
+
+| `size` | RGB samples | Payload bytes | Chunks |
+| --- | --- | --- | --- |
+| 17 | 14,739 | 58,956 | 2 |
+| 33 | 107,811 | 431,244 | 10 |
+| 65 | 823,875 | 3,295,500 | 74 |
+
+Only 17, 33 and 65 are accepted. Every sample must be a finite number in
+`0…1`; the SDK client refuses anything else before it sends a byte.
+
+## The message sequence
+
+Four calls, in this order:
+
+1. **`calibration.beginLUTUpload`** — announce the size and the hash. The
+   host either opens a session (`uploadId`) or answers `cached: true` when it
+   already holds this exact payload.
+2. **`calibration.uploadLUTChunk`** — send each chunk in order, index 0
+   upwards. The host answers with the number of raw bytes it has so far.
+3. **`calibration.commitLUTUpload`** — close the session. The host verifies
+   the hash against the bytes it received and returns its LUT state.
+4. **`calibration.clearLUT`** — remove the active LUT. Not part of an upload;
+   call it on its own when the user asks for the LUT to go away.
+
+If `begin` answers `cached: true`, skip step 2 and call `commit` without an
+`uploadId`. The host still has the bytes, so there is nothing to send.
+
+```text
+client                                host
+  │  capabilities.list ──────────────►│
+  │  ◄───────────────────────────────│  features.calibrationLUTUpload = true
+  │
+  │  calibration.beginLUTUpload ─────►│  { size, sha256 }
+  │  ◄───────────────────────────────│  { cached: false, uploadId, chunkCount, chunkBytes }
+  │
+  │  calibration.uploadLUTChunk ─────►│  { uploadId, index: 0, data }
+  │  ◄───────────────────────────────│  { received }
+  │  calibration.uploadLUTChunk ─────►│  { uploadId, index: 1, data }
+  │  ◄───────────────────────────────│  { received }
+  │
+  │  calibration.commitLUTUpload ────►│  { uploadId, sha256, name, apply }
+  │  ◄───────────────────────────────│  { calibrationLUT: { state, name, checksum, … } }
+```
+
+## Chunking
+
+- A chunk carries **exactly 45,000 raw bytes**, except the last chunk, which
+  carries the remainder. 45,000 is a multiple of 12, so every chunk holds
+  whole RGB samples and the payload never has to be padded.
+- The bytes travel as **base64** in the `data` field: 60,000 characters for a
+  full chunk. Base64 grows the payload by a third, which is why the chunk is
+  45,000 bytes and not 48,000 — a 65,536-byte frame has to hold the base64
+  text and the JSON envelope.
+- A chunk must fit in **one** WebSocket frame. The host drops fragmented
+  messages, so never split a request across frames.
+- Send chunks **in order**, starting at index 0. The host checks the order.
+
+## Hashing
+
+- The hash is the **SHA-256 of the payload bytes** — the same little-endian
+  Float32 bytes you send, not the `.cube` file and not the base64 text.
+- It is **lowercase hex, exactly 64 characters**. An uppercase digest or one
+  of the wrong length is rejected with `badHash`.
+- The hash is how the host recognises a payload it already holds, and how it
+  proves at commit time that the bytes it received are the bytes you meant.
+
+## Pacing
+
+The host accepts **60 requests per second** per connection and rejects the
+excess with `rateLimitExceeded` (`-32006`). A 65³ upload is 76 requests
+(begin + 74 chunks + commit), so send the chunks with a small gap between
+them — 20 ms is the SDK client's default and puts a full upload at about
+three seconds.
+
+Wait for each chunk's reply before sending the next one. That keeps the
+connection's request rate under the limit and lets the client stop
+immediately if a chunk fails.
+
+## Failure reasons
+
+The upload calls fail with `invalidParams` (`-32602`) and a `data.reason`:
+
+| Reason | Meaning | What to do |
+| --- | --- | --- |
+| `badSize` | The size is not 17, 33 or 65. | Fix the cube size. Nothing was sent. |
+| `badHash` | The hash is not 64 lowercase hex characters. | Lowercase it and check the length. Nothing was sent. |
+| `badChunk` | The chunk is not base64, is empty, does not hold whole RGB samples, or exceeds 45,000 decoded bytes. | Fix the chunk size and encoding. Nothing was sent. |
+| `outOfOrder` | The chunk index is negative. | Number chunks from 0 upwards. Nothing was sent. |
+| `badMapping` | The SDI mapping is neither `standard` nor `direct`. | Not an upload error; it comes from `output.setSDICodeMapping`. |
+
+A reason is a hint about *this* request. The host owns the rest of the
+validation: it checks that the chunk order is unbroken, that the total byte
+count matches the size, and that the hash matches the bytes it received.
+Those failures come back as the host's own error, and the upload has to start
+again from `begin`.
+
+## Worked example: a 17³ ramp
+
+This is the example in full, with the real bytes.
+
+The LUT is a 17³ ramp: red runs 0…1 across the first axis, green across the
+second, blue across the third, each with 17 steps. The first samples are
+therefore:
+
+| Sample | r | g | b | Bytes (little-endian) |
+| --- | --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 | `00 00 00 00 00 00 00 00 00 00 00 00` |
+| 1 | 1/16 | 0 | 0 | `00 00 80 3d 00 00 00 00 00 00 00 00` |
+| 2 | 2/16 | 0 | 0 | `00 00 00 3e 00 00 00 00 00 00 00 00` |
+
+The payload is 58,956 bytes, split into 2 chunks: 45,000 bytes and 13,956
+bytes. 45,000 bytes is 3,750 whole samples, so the split falls on a sample
+boundary.
+
+The payload's SHA-256 is:
+
+```text
+aeafdd92a6160e27c03e803c91e96cd59bdd71c98beb819fb12bf7c4ccc73074
+```
+
+**1. Begin.**
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 30,
+  "method": "calibration.beginLUTUpload",
+  "params": {
+    "size": 17,
+    "sha256": "aeafdd92a6160e27c03e803c91e96cd59bdd71c98beb819fb12bf7c4ccc73074"
+  }
+}
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 30,
+  "result": { "cached": false, "uploadId": "5F1C…", "chunkCount": 2, "chunkBytes": 45000 }
+}
+```
+
+**2. Chunk 0.** The first 24 bytes of the payload are
+
+```text
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 80 3d 00 00 00 00 00 00 00 00
+```
+
+which base64-encode to `AAAAAAAAAAAAAAAAAACAPQAAAAAAAAAA`. The chunk field
+carries 60,000 such characters for the whole chunk.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 31,
+  "method": "calibration.uploadLUTChunk",
+  "params": { "uploadId": "5F1C…", "index": 0, "data": "AAAAAAAAAAAAAAAAAACAPQAAAAAAAAAA…" }
+}
+```
+
+```json
+{ "jsonrpc": "2.0", "id": 31, "result": { "received": 45000 } }
+```
+
+**3. Chunk 1.** The last 13,956 bytes, ending in the blue ramp's top value:
+
+```text
+00 00 80 3f 00 00 80 3f 00 00 80 3f
+```
+
+**4. Commit.**
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 32,
+  "method": "calibration.commitLUTUpload",
+  "params": {
+    "uploadId": "5F1C…",
+    "sha256": "aeafdd92a6160e27c03e803c91e96cd59bdd71c98beb819fb12bf7c4ccc73074",
+    "name": "ramp.cube",
+    "apply": true
+  }
+}
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 32,
+  "result": {
+    "calibrationLUT": {
+      "state": "active",
+      "name": "ramp.cube",
+      "checksum": "aeafdd92a6160e27c03e803c91e96cd59bdd71c98beb819fb12bf7c4ccc73074",
+      "blockedReason": null,
+      "sdiOutput": "confirmed"
+    }
+  }
+}
+```
+
+## Using the Swift client
+
+The SDK client does all of the above. It validates the samples, encodes the
+payload, hashes it, splits it into chunks, paces the requests, honours the
+host's cache and stops at the first error.
+
+```swift
+import PatternSpaceSDKClient
+import PatternSpaceSDKCore
+
+// 17³ ramp, in .cube order.
+let size = 17
+let rgb: [Float] = (0..<(3 * size * size * size)).map { Float($0 % 1000) / 1000 }
+
+let status = try await client.calibration.uploadLUT(
+    size: size,
+    rgb: rgb,
+    name: "ramp.cube",
+    apply: true,
+    progress: { sent, total in print("uploaded \(sent)/\(total)") }
+)
+
+print(status.state)      // "active"
+print(status.checksum)   // the host's SHA-256 of the stored LUT
+```
+
+The client reads `capabilities.list` once per connection and throws
+`PatternSpaceClientError.featureUnavailable` before sending anything when the
+host does not support the upload.
+
+To clear a LUT later:
+
+```swift
+let status = try await client.calibration.clearLUT()
+```
+
+## Using the raw protocol
+
+An integrator that speaks the protocol directly has to do the encoding
+itself. The pieces are:
+
+- float32 little-endian, `.cube` order, red fastest;
+- SHA-256 over those bytes, lowercase hex;
+- base64 per 45,000-byte chunk;
+- one JSON-RPC request per chunk, in index order, with a gap between them.
+
+Any language with a SHA-256 and a base64 implementation can do this. The SDK
+client's `LUTUploadEncoding` is the reference implementation, and it is
+dependency-free.
