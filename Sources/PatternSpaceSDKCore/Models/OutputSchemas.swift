@@ -95,3 +95,38 @@ public struct OutputStatus: Codable, Sendable, Equatable {
         try container.encode(revision, forKey: .revision)
     }
 }
+
+/// How the host maps client values onto SDI codes.
+///
+/// `standard` is the legacy behaviour: the host encodes the client's values
+/// into the legal video range of the output format. `direct` puts the client's
+/// values on the wire as container codes, without legal-range encoding.
+public enum SDICodeMapping: String, Codable, Sendable, Equatable, CaseIterable {
+    /// Legal-range encoding, the default for every host and connection.
+    case standard
+
+    /// Direct container codes, without legal-range encoding.
+    case direct
+}
+
+/// Parameters for `output.setSDICodeMapping`.
+public struct SetSDICodeMappingParams: Codable, Sendable, Equatable {
+    /// The mapping to apply to the current connection.
+    public let mapping: SDICodeMapping
+
+    /// Creates code-mapping parameters.
+    public init(mapping: SDICodeMapping) {
+        self.mapping = mapping
+    }
+}
+
+/// Result of `output.setSDICodeMapping`.
+public struct SetSDICodeMappingResult: Codable, Sendable, Equatable {
+    /// The mapping now in force for the current connection.
+    public let mapping: SDICodeMapping
+
+    /// Creates a code-mapping result.
+    public init(mapping: SDICodeMapping) {
+        self.mapping = mapping
+    }
+}
