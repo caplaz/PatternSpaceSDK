@@ -35,8 +35,16 @@ public final class CalibrationNamespace: Sendable {
                 method: "calibration.beginLUTUpload",
                 params: BeginLUTUploadParams(size: size, sha256: sha256),
                 via: transport)
-            return try JSONDecoder().decode(BeginLUTUploadResult.self,
-                                            from: JSONEncoder().encode(result))
+            let begin = try JSONDecoder().decode(BeginLUTUploadResult.self,
+                                                  from: JSONEncoder().encode(result))
+            // An upload that is not cached needs an id to send its chunks to. A host that does
+            // not send one is not merely old, it is answering something the protocol does not
+            // allow.
+            guard begin.cached || begin.uploadId != nil else {
+                throw PatternSpaceClientError.invalidResponse(
+                    "the host began an upload without an upload id")
+            }
+            return begin
         } catch let error as PSDispatchError where error.code == .methodNotFound {
             throw PatternSpaceClientError.featureUnavailable("calibrationLUTUpload")
         }
@@ -44,9 +52,14 @@ public final class CalibrationNamespace: Sendable {
 
     /// Sends one chunk of an open upload (`calibration.uploadLUTChunk`).
     ///
+    /// The chunk is checked before it is sent: it must be a non-empty run of
+    /// whole RGB samples that fits one WebSocket frame, and its index must
+    /// count up from zero.
+    ///
     /// Returns the number of bytes the host has received so far.
     public func uploadLUTChunk(uploadId: String, index: Int, data: Data) async throws -> Int {
         try await requireUploadSupport()
+        try Self.validateChunk(index: index, data: data)
         do {
             let result = try await session.send(
                 method: "calibration.uploadLUTChunk",
@@ -58,6 +71,28 @@ public final class CalibrationNamespace: Sendable {
             return decoded.received
         } catch let error as PSDispatchError where error.code == .methodNotFound {
             throw PatternSpaceClientError.featureUnavailable("calibrationLUTUpload")
+        }
+    }
+
+    /// Checks a chunk against the protocol's limits.
+    ///
+    /// A chunk larger than `CalibrationLUTLimits.chunkBytes` would not fit one
+    /// frame once base64 and the JSON envelope are added, and the host drops a
+    /// fragmented message, so the client refuses it rather than losing the
+    /// connection.
+    static func validateChunk(index: Int, data: Data) throws {
+        guard index >= 0 else {
+            throw PatternSpaceClientError.invalidArgument("a chunk index must not be negative")
+        }
+        guard data.count <= CalibrationLUTLimits.chunkBytes else {
+            throw PatternSpaceClientError.invalidArgument(
+                "a chunk must not exceed \(CalibrationLUTLimits.chunkBytes) bytes")
+        }
+        guard !data.isEmpty else {
+            throw PatternSpaceClientError.invalidArgument("a chunk must not be empty")
+        }
+        guard data.count % 12 == 0 else {
+            throw PatternSpaceClientError.invalidArgument("a chunk must hold whole RGB samples")
         }
     }
 
@@ -146,7 +181,8 @@ public final class CalibrationNamespace: Sendable {
                                              name: name, apply: apply)
         }
         guard let uploadId = begin.uploadId else {
-            throw PatternSpaceClientError.featureUnavailable("calibrationLUTUpload")
+            throw PatternSpaceClientError.invalidResponse(
+                "the host began an upload without an upload id")
         }
 
         let chunks = LUTUploadEncoding.chunks(payload)
