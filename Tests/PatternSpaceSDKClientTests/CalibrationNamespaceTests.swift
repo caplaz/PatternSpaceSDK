@@ -18,6 +18,8 @@ import PatternSpaceSDKCore
         var chunkResult: String = #"{"received":45000}"#
         var commitResult: String = #"{"calibrationLUT":{"state":"active","name":"a.cube","checksum":"ab","blockedReason":null,"sdiOutput":null}}"#
         var failChunkIndex: Int?
+        /// How long the host holds the capabilities answer back, so a race is reproducible.
+        var capabilitiesDelay: TimeInterval = 0
     }
 
     private func capabilitiesPayload(features: [String: Bool]) -> String {
@@ -47,6 +49,9 @@ import PatternSpaceSDKCore
             let method = request["method"] as? String ?? ""
             switch method {
             case "capabilities.list":
+                if script.capabilitiesDelay > 0 {
+                    Thread.sleep(forTimeInterval: script.capabilitiesDelay)
+                }
                 return #"{"jsonrpc":"2.0","id":"\#(id)","result":\#(capabilities)}"#
             case "calibration.beginLUTUpload":
                 if let error = script.beginError {
@@ -133,6 +138,102 @@ import PatternSpaceSDKCore
         #expect(try await client.calibration.isUploadSupported() == true)
         #expect(try await client.calibration.isUploadSupported() == true)
         #expect(requestMethods(server).filter { $0 == "capabilities.list" }.count == 1)
+    }
+
+    @Test func concurrentFeatureChecksReadCapabilitiesOnce() async throws {
+        let script = HostScript(features: ["calibrationLUTUpload": true], capabilitiesDelay: 0.2)
+        let (server, client) = try await startHost(script)
+        defer { client.disconnect(); server.stop() }
+
+        async let first = client.calibration.isUploadSupported()
+        async let second = client.calibration.isUploadSupported()
+        let answers = try await [first, second]
+
+        #expect(answers == [true, true])
+        #expect(requestMethods(server).filter { $0 == "capabilities.list" }.count == 1)
+    }
+
+    @Test func capabilitiesAreReadAgainAfterAReconnect() async throws {
+        let (server, client) = try await startHost(HostScript(features: ["calibrationLUTUpload": true]))
+        defer { client.disconnect(); server.stop() }
+
+        #expect(try await client.calibration.isUploadSupported() == true)
+
+        // The next host is an older one, without the feature.
+        server.setResponder { request in
+            guard let id = request["id"] as? String else { return nil }
+            let capabilities = self.capabilitiesPayload(features: [:])
+            return #"{"jsonrpc":"2.0","id":"\#(id)","result":\#(capabilities)}"#
+        }
+        client.connect()
+
+        #expect(try await client.calibration.isUploadSupported() == false)
+        #expect(server.receivedRequests(on: 1)
+            .filter { ($0["method"] as? String) == "capabilities.list" }.count == 1)
+    }
+
+    // MARK: - Failures the host reports
+
+    @Test func theHostsFailureReasonReachesTheCaller() async throws {
+        var script = HostScript(features: ["calibrationLUTUpload": true])
+        script.beginError = #"{"code":-32602,"message":"sha256 must be lowercase hex","data":{"reason":"badHash"}}"#
+        let (server, client) = try await startHost(script)
+        defer { client.disconnect(); server.stop() }
+
+        do {
+            _ = try await client.calibration.beginLUTUpload(size: 17, sha256: String(repeating: "A", count: 64))
+            Issue.record("The call should have failed")
+        } catch let error as PSDispatchError {
+            #expect(error.code == .invalidParams)
+            #expect(error.reason == "badHash")
+        }
+    }
+
+    @Test func aMalformedBeginAnswerIsNotReportedAsUnsupported() async throws {
+        var script = HostScript(features: ["calibrationLUTUpload": true])
+        script.beginResult = #"{"cached":false}"#
+        let (server, client) = try await startHost(script)
+        defer { client.disconnect(); server.stop() }
+
+        await #expect(throws: PatternSpaceClientError.invalidResponse(
+            "the host began an upload without an upload id")) {
+            _ = try await client.calibration.beginLUTUpload(size: 17, sha256: String(repeating: "a", count: 64))
+        }
+    }
+
+    // MARK: - Chunks the client refuses to send
+
+    @Test func aChunkThatWouldNotFitAFrameIsRefusedBeforeItIsSent() async throws {
+        let (server, client) = try await startHost(HostScript(features: ["calibrationLUTUpload": true]))
+        defer { client.disconnect(); server.stop() }
+
+        // 45,012 bytes is 3,751 whole RGB samples: past the chunk limit.
+        let oversized = Data(repeating: 0, count: CalibrationLUTLimits.chunkBytes + 12)
+        await #expect(throws: PatternSpaceClientError.invalidArgument(
+            "a chunk must not exceed \(CalibrationLUTLimits.chunkBytes) bytes")) {
+            _ = try await client.calibration.uploadLUTChunk(uploadId: "upload-1", index: 0, data: oversized)
+        }
+        #expect(requestMethods(server).contains("calibration.uploadLUTChunk") == false)
+    }
+
+    @Test func malformedChunksAreRefusedBeforeTheyAreSent() async throws {
+        let (server, client) = try await startHost(HostScript(features: ["calibrationLUTUpload": true]))
+        defer { client.disconnect(); server.stop() }
+
+        await #expect(throws: PatternSpaceClientError.invalidArgument(
+            "a chunk index must not be negative")) {
+            _ = try await client.calibration.uploadLUTChunk(uploadId: "upload-1", index: -1,
+                                                           data: Data(repeating: 0, count: 12))
+        }
+        await #expect(throws: PatternSpaceClientError.invalidArgument("a chunk must not be empty")) {
+            _ = try await client.calibration.uploadLUTChunk(uploadId: "upload-1", index: 0, data: Data())
+        }
+        await #expect(throws: PatternSpaceClientError.invalidArgument(
+            "a chunk must hold whole RGB samples")) {
+            _ = try await client.calibration.uploadLUTChunk(uploadId: "upload-1", index: 0,
+                                                           data: Data(repeating: 0, count: 13))
+        }
+        #expect(requestMethods(server).contains("calibration.uploadLUTChunk") == false)
     }
 
     // MARK: - Upload helper

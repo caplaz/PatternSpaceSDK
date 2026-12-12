@@ -29,10 +29,18 @@ public enum PatternSpaceClientError: Error, LocalizedError, Equatable, Sendable 
     /// The host does not support the feature the call needs.
     case featureUnavailable(String)
 
+    /// The call was rejected before it was sent: the argument does not fit the protocol.
+    case invalidArgument(String)
+
+    /// The host's answer does not fit the protocol.
+    case invalidResponse(String)
+
     public var errorDescription: String? {
         switch self {
         case .disconnected: return "The server closed the connection"
         case .featureUnavailable(let feature): return "The host does not support \(feature)"
+        case .invalidArgument(let detail): return "Invalid argument: \(detail)"
+        case .invalidResponse(let detail): return "Invalid response: \(detail)"
         }
     }
 }
@@ -119,6 +127,9 @@ public final class PatternSpaceClient: @unchecked Sendable {
             } else {
                 session.failPending(generation: disconnect.generation, with: PatternSpaceClientError.disconnected)
             }
+            // The capabilities belong to the connection that reported them: the next host may be
+            // a different version, so they are read again after a reconnect.
+            session.invalidateCapabilities(endedGeneration: disconnect.generation)
             self?.handleDisconnect(disconnect)
         }
     }
@@ -158,6 +169,9 @@ public final class PatternSpaceClient: @unchecked Sendable {
     /// lifecycle order.
     private func startConnectionLocked() {
         lifecycleGeneration &+= 1
+        // The capabilities belong to a connection: the host reached by the new socket may be a
+        // different version, so they are read again instead of trusted.
+        session.invalidateCapabilities()
         transport.connect(to: service.endpoint, token: token, tag: lifecycleGeneration)
     }
 
