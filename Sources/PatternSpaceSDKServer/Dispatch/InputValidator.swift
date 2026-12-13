@@ -109,7 +109,8 @@ public enum InputValidator {
     /// Decodes and validates one uploaded LUT chunk.
     ///
     /// A chunk carries whole RGB samples, so its decoded length is a multiple of
-    /// 12 bytes, and it must fit inside a single WebSocket frame.
+    /// 12 bytes, it must fit inside a single WebSocket frame, and every sample is
+    /// a finite number in `0...1`.
     public static func lutChunk(base64: String) throws -> Data {
         guard let data = Data(base64Encoded: base64), !data.isEmpty else {
             throw lutError(reason: "badChunk", message: "data must be base64")
@@ -119,6 +120,16 @@ public enum InputValidator {
         }
         guard data.count <= CalibrationLUTLimits.chunkBytes else {
             throw lutError(reason: "badChunk", message: "data must not exceed \(CalibrationLUTLimits.chunkBytes) bytes")
+        }
+        let samplesInRange = data.withUnsafeBytes { bytes in
+            stride(from: 0, to: bytes.count, by: 4).allSatisfy { offset in
+                let bits = UInt32(littleEndian: bytes.loadUnaligned(fromByteOffset: offset, as: UInt32.self))
+                // A range check is false for NaN as well as for infinities.
+                return (0...1).contains(Float(bitPattern: bits))
+            }
+        }
+        guard samplesInRange else {
+            throw lutError(reason: "badChunk", message: "samples must be finite numbers in 0...1")
         }
         return data
     }

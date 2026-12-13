@@ -686,7 +686,7 @@ A LUT is a cube of `size³` RGB samples, each sample three Float32 values (red, 
 
 ### Why the payload is chunked
 
-A WebSocket frame holds at most 65,536 bytes and the server drops fragmented messages, so every request must fit in one frame. A chunk carries exactly 45,000 raw bytes, the last one the remainder. The size is fixed in protocol `1.4`: `chunkBytes` in the `begin` result is always 45,000, a multiple of 12, so a chunk holds whole RGB samples. That is 60,000 base64 characters and still fits with the JSON envelope. The host accepts 60 requests per second, so a client paces the chunks rather than sending them back to back: a 65³ upload is 76 requests and takes about three seconds at the SDK client's default 20 ms interval.
+A WebSocket frame holds at most 65,536 bytes and the server drops fragmented messages, so every request must fit in one frame. A chunk carries exactly 45,000 raw bytes, the last one the remainder. The size is fixed in protocol `1.4`: `chunkBytes` in the `begin` result is always 45,000, a multiple of 12, so a chunk holds whole RGB samples. That is 60,000 base64 characters and still fits with the JSON envelope, **as long as `/` is sent as it is**. JSON allows writing it as `\/`, and some encoders do by default; base64 can be mostly `/` (samples just below 1.0 are), so escaping can push a chunk past the limit and the connection is dropped. The host accepts 60 requests per second, so a client paces the chunks rather than sending them back to back: a 65³ upload is 76 requests and takes about three seconds at the SDK client's default 20 ms interval.
 
 ### `calibration.beginLUTUpload`
 

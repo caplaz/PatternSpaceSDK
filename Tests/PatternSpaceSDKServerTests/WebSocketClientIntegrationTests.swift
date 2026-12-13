@@ -304,6 +304,30 @@ import PatternSpaceSDKCore
         #expect(status.state == "active")
     }
 
+    /// Base64 of some valid samples is mostly "/" (here 0.99999994, the largest value
+    /// below 1). Escaping those as "\\/" would push a chunk past the server's frame limit.
+    @Test func lutUploadFitsTheFrameWhateverTheSamplesEncodeTo() async throws {
+        let port: UInt16 = 18_802
+        let delegate = MockDelegate()
+        delegate.capabilitiesResult = capabilitiesWithProtocol14Features()
+        let server = makeServer(delegate: delegate)
+        try server.start(port: port, deviceName: "LUT slash test")
+        defer { server.stop() }
+        let client = makeClient(port: port, token: "test-token")
+        client.connect()
+        defer { client.disconnect() }
+
+        let rgb = [Float](repeating: Float(1).nextDown, count: 3 * 17 * 17 * 17)
+        let big = [Float](repeating: Float(1).nextDown, count: 3 * 33 * 33 * 33)
+        for (size, samples) in [(17, rgb), (33, big)] {
+            let status = try await withinTwoSeconds(client) {
+                try await client.calibration.uploadLUT(size: size, rgb: samples, name: "clip.cube", apply: false)
+            }
+            #expect(status.state == "active")
+            #expect(delegate.lutUploadBytes == (try LUTUploadEncoding.payload(rgb: samples, size: size)))
+        }
+    }
+
     @Test func repeatUploadIsCached() async throws {
         let port: UInt16 = 18_800
         let delegate = MockDelegate()

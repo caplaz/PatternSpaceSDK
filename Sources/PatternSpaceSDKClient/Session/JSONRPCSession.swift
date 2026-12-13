@@ -88,7 +88,11 @@ final class JSONRPCSession: @unchecked Sendable {
     func sendReportingGeneration<P: Encodable>(method: String, params: P, via transport: WebSocketTransport) async throws -> (result: JSONValue, generation: UInt64) {
         let id = UUID().uuidString
         let request = OutgoingRequest(id: id, method: method, params: params)
-        let data = try JSONEncoder().encode(request)
+        // "/" is left unescaped: base64 LUT chunks can be mostly slashes, and "\/" would push
+        // a chunk past the server's frame limit.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        let data = try encoder.encode(request)
 
         return try await withCheckedThrowingContinuation { continuation in
             lock.lock()

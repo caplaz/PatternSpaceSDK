@@ -136,4 +136,20 @@ import PatternSpaceSDKCore
             #expect(throws: PSDispatchError.self) { try InputValidator.lutChunk(base64: chunk) }
         }
     }
+
+    @Test func lutChunkRejectsSamplesThatAreNotFiniteOrOutsideZeroToOne() throws {
+        func chunk(_ value: Float) -> String {
+            var data = Data()
+            for sample in [0, value, 1] as [Float] {
+                withUnsafeBytes(of: sample.bitPattern.littleEndian) { data.append(contentsOf: $0) }
+            }
+            return data.base64EncodedString()
+        }
+        for value: Float in [.nan, .infinity, -.infinity, -0.001, 1.001] {
+            #expect(throws: PSDispatchError.self) { try InputValidator.lutChunk(base64: chunk(value)) }
+        }
+        for value: Float in [0, -0.0, 0.5, 1] {
+            #expect(try InputValidator.lutChunk(base64: chunk(value)).count == 12)
+        }
+    }
 }

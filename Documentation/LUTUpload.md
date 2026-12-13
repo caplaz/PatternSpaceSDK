@@ -104,6 +104,11 @@ client                                host
   messages, so never split a request across frames.
 - Send chunks **in order**, starting at index 0. The host checks the order.
 
+Send `/` in the base64 as it is. JSON allows writing it as `\/`, and some encoders
+do that by default (Swift's `JSONEncoder` does unless you set
+`.withoutEscapingSlashes`). Base64 can be mostly `/` (samples just below 1.0 are),
+so escaping can push a chunk past 65,536 bytes and the connection is dropped.
+
 ## Hashing
 
 - The hash is the **SHA-256 of the payload bytes** — the same little-endian
