@@ -109,10 +109,15 @@ public struct PatchParams: Codable, Sendable, Equatable {
     /// Output bit depth requested for the rendered patch.
     public let bitDepth: BitDepth
 
+    /// Range scaling asked for this patch; nil means ``RangeScaling/output``.
+    public let rangeScaling: RangeScaling?
+
     /// Creates a patch request.
-    public init(background: PSColor, rectangles: [PatchRectangle], bitDepth: BitDepth) {
+    public init(background: PSColor, rectangles: [PatchRectangle], bitDepth: BitDepth,
+                rangeScaling: RangeScaling? = nil) {
         self.background = background
         self.rectangles = rectangles
         self.bitDepth = bitDepth
+        self.rangeScaling = rangeScaling
     }
 }

@@ -22,7 +22,6 @@ enum JSONRPCRoute: String, CaseIterable {
     case displaySetMeasurementRange = "display.setMeasurementRange"
     case outputBlank = "output.blank"
     case outputResume = "output.resume"
-    case outputSetSDICodeMapping = "output.setSDICodeMapping"
     case calibrationBeginLUTUpload = "calibration.beginLUTUpload"
     case calibrationUploadLUTChunk = "calibration.uploadLUTChunk"
     case calibrationCommitLUTUpload = "calibration.commitLUTUpload"
@@ -140,7 +139,6 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         case .displaySetMeasurementRange: return try await handleSetMeasurementRange(params)
         case .outputBlank: return try await handleOutputBlank(params, context: context)
         case .outputResume: return try await handleOutputResume(params, context: context)
-        case .outputSetSDICodeMapping: return try await handleSetSDICodeMapping(params, context: context)
         case .calibrationBeginLUTUpload: return try await handleBeginLUTUpload(params, context: context)
         case .calibrationUploadLUTChunk: return try await handleUploadLUTChunk(params, context: context)
         case .calibrationCommitLUTUpload: return try await handleCommitLUTUpload(params, context: context)
@@ -173,26 +171,44 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         try InputValidator.validateColor(r: r, g: g, b: b)
         try InputValidator.validateBitDepth(bdInt)
         let bitDepth = BitDepth(rawValue: bdInt)!
+        let rangeScaling = try InputValidator.rangeScaling(params)
+        try requireRangeScalingSupport(rangeScaling)
         try requireSourceActive()
         if let size = obj["size"]?.number {
             let rect = try InputValidator.rectangleForCenteredPatch(sizePercent: size)
             let patch = PatchParams(
                 background: PSColor(r: 0, g: 0, b: 0),
                 rectangles: [PatchRectangle(color: PSColor(r: r, g: g, b: b), rectangle: rect)],
-                bitDepth: bitDepth
+                bitDepth: bitDepth,
+                rangeScaling: rangeScaling
             )
             try await delegate?.displayPatch(patch, context: context)
         } else {
-            try await delegate?.displayColor(PSColor(r: r, g: g, b: b), bitDepth: bitDepth, context: context)
+            try await delegate?.displayColor(PSColor(r: r, g: g, b: b), bitDepth: bitDepth,
+                                             rangeScaling: rangeScaling, context: context)
         }
-        return .object([:])
+        return try patternResult(rangeScaling)
     }
 
     private func handleDisplayPatch(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
         let patch = try InputValidator.patch(params)
+        try requireRangeScalingSupport(patch.rangeScaling)
         try requireSourceActive()
         try await delegate?.displayPatch(patch, context: context)
-        return .object([:])
+        return try patternResult(patch.rangeScaling)
+    }
+
+    /// Refuses an unscaled request on a host that would scale it anyway.
+    func requireRangeScalingSupport(_ rangeScaling: RangeScaling?) throws {
+        guard rangeScaling == .unscaled, delegate?.supportsRangeScalingControl != true else { return }
+        throw PSDispatchError(.invalidParams, message: "this host cannot show unscaled values",
+                              data: .object(["reason": .string("rangeScalingUnsupported")]))
+    }
+
+    /// The result of a pattern call: it confirms `rangeScaling` when the request carried it.
+    func patternResult(_ rangeScaling: RangeScaling?) throws -> JSONValue {
+        guard let rangeScaling else { return .object([:]) }
+        return try encodeToJSONValue(RangeScalingResult(rangeScaling: rangeScaling))
     }
 
     private func handleClear(context: OutputRequestContext) async throws -> JSONValue {

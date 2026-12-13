@@ -27,12 +27,20 @@ public final class PatternNamespace: Sendable {
     /// is provided, it represents the percentage of screen area to cover, using
     /// the same area-based convention as CalMAN. For example, `size: 10`
     /// displays a centered square covering 10% of the screen area.
-    public func displayColor(_ color: PSColor, bitDepth: BitDepth, size: Double? = nil) async throws {
-        struct Params: Encodable { let r: Double; let g: Double; let b: Double; let bitDepth: Int; let size: Double? }
-        _ = try await session.send(
+    ///
+    /// Pass `rangeScaling: .unscaled` to have the values used as output codes,
+    /// with no range scaling. It needs `features.rangeScalingControl`.
+    public func displayColor(_ color: PSColor, bitDepth: BitDepth, size: Double? = nil,
+                             rangeScaling: RangeScaling? = nil) async throws {
+        struct Params: Encodable {
+            let r: Double; let g: Double; let b: Double; let bitDepth: Int; let size: Double?
+            let rangeScaling: RangeScaling?
+        }
+        try await sendPattern(
             method: "pattern.displayColor",
-            params: Params(r: color.r, g: color.g, b: color.b, bitDepth: bitDepth.rawValue, size: size),
-            via: transport
+            params: Params(r: color.r, g: color.g, b: color.b, bitDepth: bitDepth.rawValue, size: size,
+                           rangeScaling: rangeScaling),
+            rangeScaling: rangeScaling
         )
     }
 
@@ -42,7 +50,8 @@ public final class PatternNamespace: Sendable {
     /// the current active display area.
     public func displayPatch(background: PSColor,
                              rectangles: [PatchRectangle],
-                             bitDepth: BitDepth) async throws {
+                             bitDepth: BitDepth,
+                             rangeScaling: RangeScaling? = nil) async throws {
         struct ColorParams: Encodable { let r: Double; let g: Double; let b: Double }
         struct WireRectangleParams: Encodable {
             let color: ColorParams
@@ -55,9 +64,10 @@ public final class PatternNamespace: Sendable {
             let background: ColorParams
             let rectangles: [WireRectangleParams]
             let bitDepth: Int
+            let rangeScaling: RangeScaling?
         }
 
-        _ = try await session.send(
+        try await sendPattern(
             method: "pattern.displayPatch",
             params: Params(
                 background: ColorParams(r: background.r, g: background.g, b: background.b),
@@ -70,9 +80,10 @@ public final class PatternNamespace: Sendable {
                         height: $0.height
                     )
                 },
-                bitDepth: bitDepth.rawValue
+                bitDepth: bitDepth.rawValue,
+                rangeScaling: rangeScaling
             ),
-            via: transport
+            rangeScaling: rangeScaling
         )
     }
 
@@ -83,7 +94,8 @@ public final class PatternNamespace: Sendable {
         guard SignalProbeParams.isValidGuard(params.expectedContextGuard) else {
             throw PSDispatchError(.invalidParams, message: "Malformed expectedContextGuard")
         }
-        _ = try await session.send(method: "pattern.displayProbe", params: params, via: transport)
+        try await sendPattern(method: "pattern.displayProbe", params: params,
+                              rangeScaling: params.patch.rangeScaling)
     }
 
     /// Clears the current JSON protocol pattern from the display.
@@ -114,5 +126,23 @@ public final class PatternNamespace: Sendable {
                                             via: transport)
         let data = try JSONEncoder().encode(result)
         return try JSONDecoder().decode(PatternInfo.self, from: data)
+    }
+
+    /// Sends a pattern call. An unscaled request goes only to a host that says it
+    /// honours the field (an older host would ignore it and scale), and counts as
+    /// shown only when the reply confirms it.
+    private func sendPattern<Params: Encodable>(method: String, params: Params,
+                                                rangeScaling: RangeScaling?) async throws {
+        if rangeScaling == .unscaled {
+            let capabilities = try await session.cachedCapabilities(via: transport)
+            guard capabilities.features.rangeScalingControl == true else {
+                throw PatternSpaceClientError.featureUnavailable("rangeScalingControl")
+            }
+        }
+        let result = try await session.send(method: method, params: params, via: transport)
+        if rangeScaling == .unscaled,
+           result.object?["rangeScaling"]?.string != RangeScaling.unscaled.rawValue {
+            throw PatternSpaceClientError.invalidResponse("the host did not confirm unscaled output")
+        }
     }
 }

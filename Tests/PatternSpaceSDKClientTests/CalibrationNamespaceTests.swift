@@ -69,9 +69,6 @@ import PatternSpaceSDKCore
                 return #"{"jsonrpc":"2.0","id":"\#(id)","result":\#(script.commitResult)}"#
             case "calibration.clearLUT":
                 return #"{"jsonrpc":"2.0","id":"\#(id)","result":\#(script.commitResult)}"#
-            case "output.setSDICodeMapping":
-                let mapping = (request["params"] as? [String: Any])?["mapping"] as? String ?? "standard"
-                return #"{"jsonrpc":"2.0","id":"\#(id)","result":{"mapping":"\#(mapping)"}}"#
             default:
                 return #"{"jsonrpc":"2.0","id":"\#(id)","error":{"code":-32601,"message":"Method not found"}}"#
             }
@@ -105,17 +102,6 @@ import PatternSpaceSDKCore
         await #expect(throws: PatternSpaceClientError.featureUnavailable("calibrationLUTUpload")) {
             try await client.calibration.uploadLUT(size: 17, rgb: rampRGB(size: 17),
                                                    name: nil, apply: false)
-        }
-        #expect(requestMethods(server) == ["capabilities.list"])
-    }
-
-    @Test func setMappingOnOldHostThrowsFeatureUnavailable() async throws {
-        let (server, client) = try await startHost(HostScript())
-        defer { client.disconnect(); server.stop() }
-
-        #expect(try await client.output.isSDICodeMappingSupported() == false)
-        await #expect(throws: PatternSpaceClientError.featureUnavailable("sdiDirectCodes")) {
-            try await client.output.setSDICodeMapping(.direct)
         }
         #expect(requestMethods(server) == ["capabilities.list"])
     }
@@ -335,12 +321,6 @@ import PatternSpaceSDKCore
         #expect(status.state == "active")
     }
 
-    @Test func setSDICodeMappingReturnsTheHostMapping() async throws {
-        let (server, client) = try await startHost(HostScript(features: ["sdiDirectCodes": true]))
-        defer { client.disconnect(); server.stop() }
-
-        #expect(try await client.output.setSDICodeMapping(.direct) == .direct)
-    }
 }
 
 /// Records the sleeps a paced upload asks for.

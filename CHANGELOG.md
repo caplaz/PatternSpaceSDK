@@ -9,25 +9,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [1.5.0] - 2026-12-12
 
 ### Added
-- `output.setSDICodeMapping` switches a connection between standard legal-range encoding and direct SDI codes (`standard`, `direct`). The mapping applies to the connection that sent it and affects `pattern.displayPatch` and `pattern.displayColor` only. The host reports the current mapping as the optional `sdiCodeMapping` field on `device.info`, `device.status` and `DeviceSnapshot`.
+- Optional `rangeScaling` on `pattern.displayColor`, `pattern.displayPatch` and `pattern.displayProbe`: `output` (default) scales values to the output's range, `none` hands `value × (2^bitDepth − 1)` to the output as the code. It applies to that request only, and the result confirms it. The Swift client exposes it as `RangeScaling` (`.output`, `.unscaled`) and `PatchParams.rangeScaling`.
 - The `calibration` namespace uploads a calibration LUT: `calibration.beginLUTUpload`, `calibration.uploadLUTChunk`, `calibration.commitLUTUpload` and `calibration.clearLUT`. A LUT is a cube of 17, 33 or 65 samples per edge, transferred as little-endian Float32 RGB in `.cube` order (`12 · size³` bytes), hashed with SHA-256 and sent in 45,000-byte base64 chunks. The host addresses payloads by hash and answers `cached: true` when it already holds one.
 - `CalibrationNamespace.uploadLUT(size:rgb:name:apply:requestInterval:progress:)` in the Swift client validates the samples, encodes and hashes the payload, paces the chunks, honours the host's cache and stops at the first error.
-- `CalibrationNamespace.isUploadSupported()` and `OutputNamespace.isSDICodeMappingSupported()` report whether the host supports the new calls. They read `capabilities.list` once per connection: concurrent checks share one request, and a reconnect reads the capabilities again because the next host may be a different version.
-- Optional `CapabilityFeatures.sdiDirectCodes` and `CapabilityFeatures.calibrationLUTUpload` flags. Both are absent from hosts that speak protocol `1.3` or earlier, so a client reads "absent" as "unsupported".
-- `PSDispatchError.reason` exposes the `data.reason` a host sent (`badSize`, `badHash`, `badChunk`, `outOfOrder`, `badMapping`), and `PSDispatchError.data` keeps the host's structured error details.
+- `CalibrationNamespace.isUploadSupported()` reports whether the host accepts LUT uploads. Feature checks read `capabilities.list` once per connection: concurrent checks share one request, and a reconnect reads the capabilities again because the next host may be a different version.
+- Optional `CapabilityFeatures.rangeScalingControl` and `CapabilityFeatures.calibrationLUTUpload` flags. Both are absent from hosts that speak protocol `1.3` or earlier, so a client reads "absent" as "unsupported".
+- `PSDispatchError.reason` exposes the `data.reason` a host sent (`badSize`, `badHash`, `badChunk`, `outOfOrder`, `badRangeScaling`, `rangeScalingUnsupported`), and `PSDispatchError.data` keeps the host's structured error details.
 - Optional `panelChange` object on `device.status` and `DeviceSnapshot` reports the panel transition that paused live output (`from`, `to`). Both fields are open strings: hosts report their own panel vocabulary and clients must accept values they do not know.
 
 ### Changed
 - `PatternSpaceProtocolMetadata.sdkVersion` is now `1.5.0`; the JSON protocol is now `1.4`.
 - The package now targets macOS 13+, iOS 16+ and tvOS 16+. The upload helper paces its requests with `Duration` and `Task.sleep(for:)`, which need macOS 13. Clients on macOS 12, iOS 15 or tvOS 15 cannot adopt 1.5.0.
-- `PatternSpaceServerDelegate` gains five optional methods — `setSDICodeMapping`, `beginLUTUpload`, `uploadLUTChunk`, `commitLUTUpload` and `clearLUT`. Their defaults throw `methodNotFound`, so an existing delegate compiles unchanged and a host that has not adopted them answers `-32601`.
+- `PatternSpaceServerDelegate` gains four optional LUT methods — `beginLUTUpload`, `uploadLUTChunk`, `commitLUTUpload` and `clearLUT` — whose defaults throw `methodNotFound`, plus `supportsRangeScalingControl` (default `false`) and `displayColor(_:bitDepth:rangeScaling:context:)`. An existing delegate compiles unchanged. While `supportsRangeScalingControl` is `false` the dispatcher rejects `rangeScaling: "none"` and withholds the capability flag. A host that returns `true` must apply `PatchParams.rangeScaling` in `displayPatch` and `displayProbe` and implement the new `displayColor`. It also sets `rangeScalingControl: true` in the features its `capabilities()` returns, or clients will not send `none`.
 - `PatternSpaceClientError` gains `featureUnavailable(String)`, `invalidArgument(String)` and `invalidResponse(String)`. The client refuses a chunk it knows the host cannot accept — an empty chunk, one that does not hold whole RGB samples, one larger than 45,000 bytes, or a negative index — before sending it, and reports a host answer the protocol does not allow as an invalid response.
 - The client checks the samples it is given before it sends anything: a wrong sample count, a NaN and a value outside `0...1` are refused before the first request.
 - The host rejects a commit field that is present but malformed (a string where a number belongs, a string where a boolean belongs) with `invalidParams`. A field that is absent or explicitly null is still read as absent.
 
 ### Documentation
 - `Documentation/LUTUpload.md` is the integrator's guide: message order, chunking, hashing, pacing, failure reasons, what the client refuses to send, and a worked 17³ example with real bytes.
-- `Documentation/Protocol.md` documents the five new methods, the two feature flags, `sdiCodeMapping`, `panelChange` and the `data.reason` vocabulary.
+- `Documentation/Protocol.md` documents range scaling and exact code values, the four `calibration.*` methods, the two feature flags, `panelChange` and the `data.reason` vocabulary.
 - `Documentation/Protocol.md` describes PatternSpace 2.6.0 host behaviour: measurement range per platform, DeckLink SDI output, and the `-32009` reasons. No code or protocol version change.
 - The README lists macOS 13+ under Requirements, shows `from: "1.5.0"` in the installation example, and describes the new namespaces.
 

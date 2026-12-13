@@ -40,13 +40,6 @@ public protocol PatternSpaceServerDelegate: AnyObject, Sendable {
     /// Hosts without blank support must throw `PSDispatchError(.methodNotFound)`.
     func resumeOutput(context: OutputRequestContext) async throws -> OutputStatus
 
-    /// Switches the connection between standard legal-range encoding and direct
-    /// SDI codes (`output.setSDICodeMapping`).
-    ///
-    /// The mapping applies to the current connection only. Hosts without SDI
-    /// output, or without the feature, must throw `PSDispatchError(.methodNotFound)`.
-    func setSDICodeMapping(_ params: SetSDICodeMappingParams, context: OutputRequestContext) async throws -> SetSDICodeMappingResult
-
     /// Opens a calibration LUT upload session (`calibration.beginLUTUpload`).
     ///
     /// The host owns the session, keyed by `context.clientID`, and answers
@@ -119,6 +112,15 @@ public protocol PatternSpaceServerDelegate: AnyObject, Sendable {
     /// Opt-in support; defaults preserve existing 1.0.0 conformers.
     var supportsSignalSnapshot: Bool { get }
     var supportsSignalProbe: Bool { get }
+    /// Whether the host honours `rangeScaling: "none"` on every output it can select.
+    ///
+    /// A host that returns true must apply ``PatchParams/rangeScaling`` in
+    /// `displayPatch` and `displayProbe`, and implement
+    /// `displayColor(_:bitDepth:rangeScaling:context:)`.
+    var supportsRangeScalingControl: Bool { get }
+    /// Fills the output with one color, with the range scaling the request asked for.
+    func displayColor(_ color: PSColor, bitDepth: BitDepth, rangeScaling: RangeScaling?,
+                      context: OutputRequestContext) async throws
 
     /// Read-only immutable evidence with authorization for this authenticated connection, if eligible.
     func signalSnapshot(context: OutputRequestContext) async throws -> SignalSnapshotResponse
@@ -138,13 +140,22 @@ public protocol PatternSpaceServerDelegate: AnyObject, Sendable {
 public extension PatternSpaceServerDelegate {
     var supportsSignalSnapshot: Bool { false }
     var supportsSignalProbe: Bool { false }
+    var supportsRangeScalingControl: Bool { false }
+
+    /// Hosts that have not adopted range scaling keep their four-argument
+    /// behaviour. They never receive an unscaled request: it is refused here as
+    /// well as by the dispatcher, so it cannot be scaled silently.
+    func displayColor(_ color: PSColor, bitDepth: BitDepth, rangeScaling: RangeScaling?,
+                      context: OutputRequestContext) async throws {
+        guard rangeScaling != .unscaled else {
+            throw PSDispatchError(.invalidParams, message: "this host cannot show unscaled values",
+                                  data: .object(["reason": .string("rangeScalingUnsupported")]))
+        }
+        try await displayColor(color, bitDepth: bitDepth, context: context)
+    }
 
     /// Protocol 1.4 calls default to "not implemented", so a host that has not
     /// adopted them answers `methodNotFound` instead of failing the request.
-    func setSDICodeMapping(_ params: SetSDICodeMappingParams, context: OutputRequestContext) async throws -> SetSDICodeMappingResult {
-        throw PSDispatchError(.methodNotFound)
-    }
-
     func beginLUTUpload(_ params: BeginLUTUploadParams, context: OutputRequestContext) async throws -> BeginLUTUploadResult {
         throw PSDispatchError(.methodNotFound)
     }

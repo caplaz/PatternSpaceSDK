@@ -28,28 +28,6 @@ import Foundation
         }
     }
 
-    // MARK: - SDI code mapping
-
-    @Test func codeMappingUsesSpecifiedRawValues() {
-        #expect(SDICodeMapping.allCases.map(\.rawValue) == ["standard", "direct"])
-    }
-
-    @Test func setMappingParamsRoundTrip() throws {
-        let params = SetSDICodeMappingParams(mapping: .direct)
-        #expect(try roundTrip(params) == params)
-    }
-
-    @Test func setMappingResultRoundTrips() throws {
-        let result = SetSDICodeMappingResult(mapping: .direct)
-        #expect(try roundTrip(result) == result)
-    }
-
-    @Test func unknownMappingFailsToDecode() {
-        #expect(throws: (any Error).self) {
-            try JSONDecoder().decode(SetSDICodeMappingParams.self, from: Data(#"{"mapping":"turbo"}"#.utf8))
-        }
-    }
-
     // MARK: - LUT upload
 
     @Test func beginParamsRoundTrip() throws {

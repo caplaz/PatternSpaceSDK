@@ -2,29 +2,12 @@
 import Foundation
 import PatternSpaceSDKCore
 
-/// Handlers for the protocol 1.4 calibration LUT upload methods and the
-/// explicit SDI code-mapping switch.
+/// Handlers for the protocol 1.4 calibration LUT upload methods.
 ///
 /// These calls are connection-scoped configuration, not output writes: they do
 /// not require the JSON source to be active. The host owns the per-connection
 /// state and validates `context.clientID` against its open connection.
 extension JSONRPCDispatcher {
-
-    // MARK: - SDI code mapping
-
-    func handleSetSDICodeMapping(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
-        let obj = params?.object ?? [:]
-        guard let raw = obj["mapping"]?.string, let mapping = SDICodeMapping(rawValue: raw) else {
-            throw PSDispatchError(.invalidParams, message: "mapping must be 'standard' or 'direct'",
-                                  data: .object(["reason": .string("badMapping")]))
-        }
-        guard let result = try await delegate?.setSDICodeMapping(
-            SetSDICodeMappingParams(mapping: mapping), context: context
-        ) else {
-            throw PSDispatchError(.internalError)
-        }
-        return try encodeToJSONValue(result)
-    }
 
     // MARK: - Calibration LUT upload
 

@@ -93,7 +93,8 @@ client                                host
 ## Chunking
 
 - A chunk carries **exactly 45,000 raw bytes**, except the last chunk, which
-  carries the remainder. 45,000 is a multiple of 12, so every chunk holds
+  carries the remainder. The size is fixed in protocol `1.4`; `chunkBytes` in
+  the `begin` result always says 45,000. 45,000 is a multiple of 12, so every chunk holds
   whole RGB samples and the payload never has to be padded.
 - The bytes travel as **base64** in the `data` field: 60,000 characters for a
   full chunk. Base64 grows the payload by a third, which is why the chunk is
@@ -130,17 +131,28 @@ The upload calls fail with `invalidParams` (`-32602`) and a `data.reason`:
 
 | Reason | Meaning | What to do |
 | --- | --- | --- |
-| `badSize` | The size is not 17, 33 or 65. | Fix the cube size. Nothing was sent. |
-| `badHash` | The hash is not 64 lowercase hex characters. | Lowercase it and check the length. Nothing was sent. |
-| `badChunk` | The chunk is not base64, is empty, does not hold whole RGB samples, or exceeds 45,000 decoded bytes. | Fix the chunk size and encoding. Nothing was sent. |
-| `outOfOrder` | The chunk index is negative. | Number chunks from 0 upwards. Nothing was sent. |
-| `badMapping` | The SDI mapping is neither `standard` nor `direct`. | Not an upload error; it comes from `output.setSDICodeMapping`. |
+| `badSize` | The size is not 17, 33 or 65. | Fix the cube size. |
+| `badHash` | The hash is not 64 lowercase hex characters. | Lowercase it and check the length. |
+| `badChunk` | The chunk is not base64, is empty, has the wrong length, or holds a value outside `0…1`. | Fix the data, then start again from `begin`. |
+| `outOfOrder` | The chunk index is negative or is not the next one expected. | Number chunks 0, 1, 2 … and wait for each reply. |
+| `unknownUpload` | No open upload has this `uploadId`, or a cached commit names a payload the host does not hold. | Start again from `begin`. |
+| `incompleteUpload` | `commit` arrived before every chunk. | Send every chunk before committing. |
+| `hashMismatch` | The received bytes do not match `sha256`. | Hash exactly the bytes you send. |
 
-A reason is a hint about *this* request. The host owns the rest of the
-validation: it checks that the chunk order is unbroken, that the total byte
-count matches the size, and that the hash matches the bytes it received.
-Those failures come back as the host's own error, and the upload has to start
-again from `begin`.
+A LUT that needs PatternSpace Pro fails with `notAuthorized` (`-32009`) and
+`reason: "requiresPro"`.
+
+## Checking the result
+
+The LUT is in use only when `calibrationLUT.state` is `active` and
+`calibrationLUT.checksum` equals the `sha256` you sent. `commit` without
+`"apply": true` stores the LUT without applying it. `device.status` reports the
+same object, so check it again before profiling.
+
+The LUT takes full-range `0…1` input and gives full-range `0…1` output, and is
+applied to patch values before any range scaling. To send your own codes
+through it, add `"rangeScaling": "none"` to each patch (see
+[Protocol.md](Protocol.md#values-bit-depth-and-range-scaling)).
 
 ## Worked example: a 17³ ramp
 

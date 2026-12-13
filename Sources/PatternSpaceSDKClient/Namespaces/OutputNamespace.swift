@@ -31,37 +31,6 @@ public final class OutputNamespace: Sendable {
         try await send(method: "output.resume")
     }
 
-    /// Whether the host can put client values on SDI without legal-range encoding.
-    ///
-    /// The host's capabilities are read once per client.
-    public func isSDICodeMappingSupported() async throws -> Bool {
-        let capabilities = try await session.cachedCapabilities(via: transport)
-        return capabilities.features.sdiDirectCodes == true
-    }
-
-    /// Switches the connection between standard legal-range encoding and direct
-    /// SDI codes (`output.setSDICodeMapping`).
-    ///
-    /// The mapping applies to the current connection only. Throws
-    /// `PatternSpaceClientError.featureUnavailable` on a host without the
-    /// feature.
-    public func setSDICodeMapping(_ mapping: SDICodeMapping) async throws -> SDICodeMapping {
-        guard try await isSDICodeMappingSupported() else {
-            throw PatternSpaceClientError.featureUnavailable("sdiDirectCodes")
-        }
-        do {
-            let result = try await session.send(
-                method: "output.setSDICodeMapping",
-                params: SetSDICodeMappingParams(mapping: mapping),
-                via: transport)
-            let decoded = try JSONDecoder().decode(SetSDICodeMappingResult.self,
-                                                   from: JSONEncoder().encode(result))
-            return decoded.mapping
-        } catch let error as PSDispatchError where error.code == .methodNotFound {
-            throw PatternSpaceClientError.featureUnavailable("sdiDirectCodes")
-        }
-    }
-
     private func send(method: String) async throws -> OutputStatus {
         struct Params: Encodable {}
         let result = try await session.send(method: method, params: Params(), via: transport)

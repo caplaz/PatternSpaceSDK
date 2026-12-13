@@ -2,7 +2,7 @@
 
 WebSocket JSON-RPC SDK for PatternSpace integration.
 
-PatternSpaceSDK gives calibration tools and automation clients a typed Swift interface for discovering PatternSpace devices, connecting over WebSocket, displaying patterns, querying capabilities, inspecting richer device/display state, adjusting Peak White, discovering output color presets, blanking and resuming output, switching SDI code encoding, uploading calibration LUTs, and receiving live status events.
+PatternSpaceSDK gives calibration tools and automation clients a typed Swift interface for discovering PatternSpace devices, connecting over WebSocket, displaying patterns, querying capabilities, inspecting richer device/display state, adjusting Peak White, discovering output color presets, blanking and resuming output, sending unscaled output codes, uploading calibration LUTs, and receiving live status events.
 
 ## Features
 
@@ -440,7 +440,6 @@ Output methods (check `capabilities.list` → `outputBlank` first):
 
 - `output.blank`
 - `output.resume`
-- `output.setSDICodeMapping` (check `capabilities.list` → `features.sdiDirectCodes` first)
 
 Calibration LUT methods (check `capabilities.list` → `features.calibrationLUTUpload` first):
 
@@ -460,15 +459,15 @@ See [Documentation](Documentation/Protocol.md) for the wire-format overview.
 
 The `sourceActive` field is a race-condition guard. In normal PatternSpace operation, changing away from the JSON source stops the server and closes the socket rather than keeping a client connected with `sourceActive: false`.
 
-## SDI direct codes (SDK 1.5.0)
+## Unscaled output codes (SDK 1.5.0)
 
-A host with SDI output can take client values as legal-range encoded codes (the default) or as direct SDI codes. Check `capabilities.features.sdiDirectCodes == true`, then:
+By default a host scales patch values to the range of its output. To have `value × (2^bitDepth − 1)` used as the output code instead, ask per patch:
 
 ```swift
-try await client.output.setSDICodeMapping(.direct)
+try await client.pattern.displayColor(white, bitDepth: .ten, rangeScaling: .unscaled)
 ```
 
-The mapping applies to the connection that sent it and affects `pattern.displayPatch` and `pattern.displayColor` only. The host resets it when the connection closes or is evicted, when another source takes over, or when the output target changes. The host reports the current mapping as `device.status`'s optional `sdiCodeMapping` field.
+On the wire this is `"rangeScaling": "none"`. The client sends it only to a host that advertises `features.rangeScalingControl` and checks that the reply confirms it. The protocol reference has the [exact rules](Documentation/Protocol.md#values-bit-depth-and-range-scaling).
 
 ## Calibration LUT upload (SDK 1.5.0)
 

@@ -48,7 +48,7 @@ private func errorCode(_ data: Data) throws -> JSONValue? {
 
     @Test func routeManifestListsOutputNamespace() {
         #expect(JSONRPCDispatcher.routeManifest["output"]?.sorted() == [
-            "blank", "resume", "setSDICodeMapping"
+            "blank", "resume"
         ])
     }
 

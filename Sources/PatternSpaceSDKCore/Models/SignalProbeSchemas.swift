@@ -31,12 +31,13 @@ public struct SignalProbeParams: Codable, Sendable, Equatable {
     public init(patch: PatchParams, expectedContextGuard: String) {
         self.patch = patch; self.expectedContextGuard = expectedContextGuard
     }
-    enum CodingKeys: String, CodingKey { case background, rectangles, bitDepth, expectedContextGuard }
+    enum CodingKeys: String, CodingKey { case background, rectangles, bitDepth, rangeScaling, expectedContextGuard }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         patch = PatchParams(background: try c.decode(PSColor.self, forKey: .background),
             rectangles: try c.decode([PatchRectangle].self, forKey: .rectangles),
-            bitDepth: try c.decode(BitDepth.self, forKey: .bitDepth))
+            bitDepth: try c.decode(BitDepth.self, forKey: .bitDepth),
+            rangeScaling: try c.decodeIfPresent(RangeScaling.self, forKey: .rangeScaling))
         expectedContextGuard = try c.decode(String.self, forKey: .expectedContextGuard)
     }
     public func encode(to encoder: Encoder) throws {
@@ -44,6 +45,7 @@ public struct SignalProbeParams: Codable, Sendable, Equatable {
         try c.encode(patch.background, forKey: .background)
         try c.encode(patch.rectangles, forKey: .rectangles)
         try c.encode(patch.bitDepth, forKey: .bitDepth)
+        try c.encodeIfPresent(patch.rangeScaling, forKey: .rangeScaling)
         try c.encode(expectedContextGuard, forKey: .expectedContextGuard)
     }
     /// Guards are bounded printable ASCII with no whitespace; their contents have no SDK semantics.

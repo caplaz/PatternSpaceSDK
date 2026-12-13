@@ -282,7 +282,6 @@ import PatternSpaceSDKCore
         #expect(JSONRPCDispatcher.routeManifest["calibration"]?.sorted() == [
             "beginLUTUpload", "clearLUT", "commitLUTUpload", "uploadLUTChunk"
         ])
-        #expect(JSONRPCDispatcher.routeManifest["output"]?.contains("setSDICodeMapping") == true)
     }
 
     @Test func displayListOutputColorPresetsDispatchesOpenStringIDs() async throws {
@@ -447,8 +446,6 @@ import PatternSpaceSDKCore
             return #"{"displayId":"69734272","presetId":"hdrBT2020PQ"}"#
         case "display.setMeasurementRange":
             return #"{"displayId":"69734272","measurementRange":"legal"}"#
-        case "output.setSDICodeMapping":
-            return #"{"mapping":"direct"}"#
         case "calibration.beginLUTUpload":
             return #"{"size":17,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#
         case "calibration.uploadLUTChunk":

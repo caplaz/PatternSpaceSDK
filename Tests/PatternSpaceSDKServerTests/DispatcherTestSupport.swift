@@ -9,6 +9,13 @@ import PatternSpaceSDKCore
 final class MockDelegate: PatternSpaceServerDelegate, @unchecked Sendable {
     var supportsSignalSnapshot = false
     var supportsSignalProbe = false
+    var supportsRangeScalingControl = false
+    var displayedColorScaling: RangeScaling?
+    func displayColor(_ color: PSColor, bitDepth: BitDepth, rangeScaling: RangeScaling?,
+                      context: OutputRequestContext) async throws {
+        displayedColorScaling = rangeScaling
+        try await displayColor(color, bitDepth: bitDepth, context: context)
+    }
     var signalReadContext: OutputRequestContext?
     var signalProbeContext: OutputRequestContext?
     var signalProbeParams: SignalProbeParams?
@@ -59,7 +66,6 @@ final class MockDelegate: PatternSpaceServerDelegate, @unchecked Sendable {
     var clearContexts: [OutputRequestContext] { contexts("clear") }
     var blankContexts: [OutputRequestContext] { contexts("blank") }
     var resumeContexts: [OutputRequestContext] { contexts("resume") }
-    var mappingContexts: [OutputRequestContext] { contexts("mapping") }
     var beginContexts: [OutputRequestContext] { contexts("begin") }
     var chunkContexts: [OutputRequestContext] { contexts("chunk") }
     var commitContexts: [OutputRequestContext] { contexts("commit") }
@@ -95,7 +101,6 @@ final class MockDelegate: PatternSpaceServerDelegate, @unchecked Sendable {
 
     // MARK: - Protocol 1.4 calls
 
-    var setSDICodeMappingCalls: [SetSDICodeMappingParams] = []
     var beginLUTUploadCalls: [BeginLUTUploadParams] = []
     var uploadLUTChunkCalls: [UploadLUTChunkParams] = []
     var commitLUTUploadCalls: [CommitLUTUploadParams] = []
@@ -111,12 +116,6 @@ final class MockDelegate: PatternSpaceServerDelegate, @unchecked Sendable {
     var lutCachedHashes: Set<String> = []
     /// The hash the fake host committed.
     var lutCommittedHash: String?
-
-    func setSDICodeMapping(_ params: SetSDICodeMappingParams, context: OutputRequestContext) async throws -> SetSDICodeMappingResult {
-        record("mapping", context)
-        setSDICodeMappingCalls.append(params)
-        return SetSDICodeMappingResult(mapping: params.mapping)
-    }
 
     func beginLUTUpload(_ params: BeginLUTUploadParams, context: OutputRequestContext) async throws -> BeginLUTUploadResult {
         record("begin", context)

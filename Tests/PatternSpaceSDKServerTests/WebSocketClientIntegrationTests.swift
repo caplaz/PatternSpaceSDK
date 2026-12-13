@@ -328,20 +328,21 @@ import PatternSpaceSDKCore
         #expect(delegate.commitLUTUploadCalls.first?.uploadId == nil)
     }
 
-    @Test func sdiCodeMappingRoundTripsOverRealWebSocket() async throws {
+    @Test func unscaledPatchRoundTripsOverRealWebSocket() async throws {
         let port: UInt16 = 18_801
         let delegate = MockDelegate()
+        delegate.supportsRangeScalingControl = true
         delegate.capabilitiesResult = capabilitiesWithProtocol14Features()
         let server = makeServer(delegate: delegate)
-        try server.start(port: port, deviceName: "SDI mapping test")
+        try server.start(port: port, deviceName: "Range scaling test")
         defer { server.stop() }
         let client = makeClient(port: port, token: "test-token")
         client.connect()
         defer { client.disconnect() }
 
-        let mapping = try await client.output.setSDICodeMapping(.direct)
-        #expect(mapping == .direct)
-        #expect(delegate.setSDICodeMappingCalls == [SetSDICodeMappingParams(mapping: .direct)])
+        try await client.pattern.displayColor(PSColor(r: 1, g: 1, b: 1), bitDepth: .ten,
+                                              rangeScaling: .unscaled)
+        #expect(delegate.displayedColorScaling == .unscaled)
     }
 
     /// Capabilities of a host that speaks protocol 1.4.
@@ -362,7 +363,7 @@ import PatternSpaceSDKCore
                 catalogPatterns: true,
                 customICCBuilder: false,
                 httpBridge: false,
-                sdiDirectCodes: true,
+                rangeScalingControl: true,
                 calibrationLUTUpload: true
             ),
             outputBlank: true

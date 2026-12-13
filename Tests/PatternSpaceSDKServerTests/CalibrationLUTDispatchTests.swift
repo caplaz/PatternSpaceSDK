@@ -58,7 +58,6 @@ final class UnimplementedProtocol14Host: PatternSpaceServerDelegate, @unchecked 
         let host = UnimplementedProtocol14Host()
         let d = JSONRPCDispatcher(delegate: host)
         let calls: [(String, String)] = [
-            ("output.setSDICodeMapping", #"{"mapping":"direct"}"#),
             ("calibration.beginLUTUpload", #"{"size":17,"sha256":"\#(validHash)"}"#),
             ("calibration.uploadLUTChunk", #"{"uploadId":"upload-1","index":0,"data":"\#(validChunk)"}"#),
             ("calibration.commitLUTUpload", #"{"sha256":"\#(validHash)"}"#),
@@ -273,42 +272,12 @@ final class UnimplementedProtocol14Host: PatternSpaceServerDelegate, @unchecked 
         #expect(mock.beginContexts == [context])
     }
 
-    @Test func setMappingRejectsUnknownValue() async throws {
-        let mock = MockDelegate()
-        let d = JSONRPCDispatcher(delegate: mock)
-
-        let resp = await d.dispatch(request(
-            method: "output.setSDICodeMapping",
-            params: #"{"mapping":"turbo"}"#
-        ), context: testContext)
-
-        #expect(try errorCode(resp) == .int(-32602))
-        #expect(mock.setSDICodeMappingCalls.isEmpty)
-    }
-
-    @Test func setMappingReachesDelegateWithContext() async throws {
-        let mock = MockDelegate()
-        let d = JSONRPCDispatcher(delegate: mock)
-        let context = OutputRequestContext(clientID: UUID())
-
-        let resp = await d.dispatch(request(
-            method: "output.setSDICodeMapping",
-            params: #"{"mapping":"direct"}"#
-        ), context: context)
-
-        let result = try #require(try responseObject(from: resp).object?["result"]?.object)
-        #expect(result["mapping"] == .string("direct"))
-        #expect(mock.setSDICodeMappingCalls == [SetSDICodeMappingParams(mapping: .direct)])
-        #expect(mock.mappingContexts == [context])
-    }
-
     @Test func newCallsDoNotRequireAnActiveSource() async throws {
         let mock = MockDelegate()
         mock.isSourceActive = false
         let d = JSONRPCDispatcher(delegate: mock)
 
         let calls: [(String, String)] = [
-            ("output.setSDICodeMapping", #"{"mapping":"standard"}"#),
             ("calibration.beginLUTUpload", #"{"size":33,"sha256":"\#(validHash)"}"#),
             ("calibration.uploadLUTChunk", #"{"uploadId":"upload-1","index":0,"data":"\#(validChunk)"}"#),
             ("calibration.commitLUTUpload", #"{"sha256":"\#(validHash)"}"#),

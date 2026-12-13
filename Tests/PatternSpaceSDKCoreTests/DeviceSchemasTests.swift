@@ -175,20 +175,9 @@ import Foundation
 
     // MARK: - 1.5 additions
 
-    @Test func oldStatusJSONDecodesWithoutMapping() throws {
+    @Test func oldStatusJSONDecodesWithoutPanelChange() throws {
         let status = try JSONDecoder().decode(DeviceStatus.self, from: Data(statusJSON.utf8))
-        #expect(status.sdiCodeMapping == nil)
         #expect(status.panelChange == nil)
-    }
-
-    @Test func deviceStatusCarriesSDICodeMapping() throws {
-        let json = """
-        {"currentPatternId":"Color-One-Red","sourceActive":true,"sdiCodeMapping":"direct"}
-        """
-
-        let status = try JSONDecoder().decode(DeviceStatus.self, from: Data(json.utf8))
-
-        #expect(status.sdiCodeMapping == .direct)
     }
 
     @Test func deviceStatusCarriesPanelChange() throws {
@@ -203,27 +192,9 @@ import Foundation
         #expect(status.panelChange?.to == "outer")
     }
 
-    @Test func oldDeviceInfoDecodesWithoutMapping() throws {
-        let info = try JSONDecoder().decode(DeviceInfo.self, from: Data(infoJSON.utf8))
-        #expect(info.sdiCodeMapping == nil)
-    }
-
-    @Test func deviceInfoCarriesSDICodeMapping() throws {
-        let json = """
-        {"name":"PS","resolution":{"width":3840,"height":2160},"colorFormat":"RGB",
-         "bitDepth":10,"hdrMode":"HDR10","refreshRate":60,"outputRange":"full",
-         "sdiCodeMapping":"standard"}
-        """
-
-        let info = try JSONDecoder().decode(DeviceInfo.self, from: Data(json.utf8))
-
-        #expect(info.sdiCodeMapping == .standard)
-    }
-
     @Test func oldDeviceSnapshotDecodesWithoutPanelChange() throws {
         let snapshot = try JSONDecoder().decode(DeviceSnapshot.self, from: Data(snapshotJSON.utf8))
         #expect(snapshot.panelChange == nil)
-        #expect(snapshot.sdiCodeMapping == nil)
     }
 
     @Test func deviceSnapshotCarriesPanelChange() throws {

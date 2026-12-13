@@ -218,7 +218,7 @@ import Foundation
 
         let features = try JSONDecoder().decode(CapabilityFeatures.self, from: Data(json.utf8))
 
-        #expect(features.sdiDirectCodes == nil)
+        #expect(features.rangeScalingControl == nil)
         #expect(features.calibrationLUTUpload == nil)
     }
 
@@ -227,12 +227,12 @@ import Foundation
             events: true, displayInventory: true, peakWhiteControl: true,
             outputColorPresets: true, measurementRange: true, catalogPatterns: true,
             customICCBuilder: false, httpBridge: false,
-            sdiDirectCodes: true, calibrationLUTUpload: true
+            rangeScalingControl: true, calibrationLUTUpload: true
         )
 
         let decoded = try roundTrip(features)
 
-        #expect(decoded.sdiDirectCodes == true)
+        #expect(decoded.rangeScalingControl == true)
         #expect(decoded.calibrationLUTUpload == true)
     }
 }

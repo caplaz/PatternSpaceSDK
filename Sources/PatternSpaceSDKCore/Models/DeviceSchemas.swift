@@ -36,17 +36,12 @@ public struct DeviceInfo: Codable, Sendable, Equatable {
     /// Output range description, such as full or limited.
     public let outputRange: String
 
-    /// How client values are mapped onto SDI codes; nil on hosts without SDI output.
-    public let sdiCodeMapping: SDICodeMapping?
-
     /// Creates a device information snapshot.
     public init(name: String, resolution: Resolution, colorFormat: String,
-                bitDepth: Int, hdrMode: String, refreshRate: Int, outputRange: String,
-                sdiCodeMapping: SDICodeMapping? = nil) {
+                bitDepth: Int, hdrMode: String, refreshRate: Int, outputRange: String) {
         self.name = name; self.resolution = resolution; self.colorFormat = colorFormat
         self.bitDepth = bitDepth; self.hdrMode = hdrMode
         self.refreshRate = refreshRate; self.outputRange = outputRange
-        self.sdiCodeMapping = sdiCodeMapping
     }
 }
 
@@ -61,10 +56,11 @@ public struct CalibrationLUTStatus: Codable, Sendable, Equatable {
     /// File name of the loaded LUT, if any.
     public let name: String?
 
-    /// SHA-256 of the LUT's payload bytes, lowercase hex.
+    /// SHA-256, lowercase hex.
     ///
-    /// The payload is the little-endian Float32 RGB cube the upload carries, so the checksum
-    /// is the same digest the upload is addressed by.
+    /// For a LUT sent with `calibration.*` it is the hash of the payload bytes, the same digest
+    /// the upload is addressed by. For a LUT loaded from a file on the host it is the hash of
+    /// that file.
     public let checksum: String?
 
     /// `needsPro`, `needsDeviceNativeOrSDI` or `deviceNativeUnavailable` when the state is `blocked`.
@@ -155,9 +151,6 @@ public struct DeviceStatus: Codable, Sendable, Equatable {
     /// Calibration LUT state; nil from hosts that do not report it.
     public let calibrationLUT: CalibrationLUTStatus?
 
-    /// How client values are mapped onto SDI codes; nil on hosts without SDI output.
-    public let sdiCodeMapping: SDICodeMapping?
-
     /// Pending output panel change; nil when no panel change is outstanding.
     public let panelChange: PanelChangeNotice?
 
@@ -187,7 +180,6 @@ public struct DeviceStatus: Codable, Sendable, Equatable {
             clipOnsetPQSignal: nil,
             output: nil,
             calibrationLUT: nil,
-            sdiCodeMapping: nil,
             panelChange: nil
         )
     }
@@ -217,7 +209,6 @@ public struct DeviceStatus: Codable, Sendable, Equatable {
         clipOnsetPQSignal: Double? = nil,
         output: OutputStatus? = nil,
         calibrationLUT: CalibrationLUTStatus? = nil,
-        sdiCodeMapping: SDICodeMapping? = nil,
         panelChange: PanelChangeNotice? = nil
     ) {
         self.currentPatternId = currentPatternId
@@ -243,7 +234,6 @@ public struct DeviceStatus: Codable, Sendable, Equatable {
         self.clipOnsetPQSignal = clipOnsetPQSignal
         self.output = output
         self.calibrationLUT = calibrationLUT
-        self.sdiCodeMapping = sdiCodeMapping
         self.panelChange = panelChange
     }
 }
@@ -283,9 +273,6 @@ public struct DeviceSnapshot: Codable, Sendable, Equatable {
     /// Calibration LUT state; nil from hosts that do not report it.
     public let calibrationLUT: CalibrationLUTStatus?
 
-    /// How client values are mapped onto SDI codes; nil on hosts without SDI output.
-    public let sdiCodeMapping: SDICodeMapping?
-
     /// Pending output panel change; nil when no panel change is outstanding.
     public let panelChange: PanelChangeNotice?
 
@@ -295,7 +282,6 @@ public struct DeviceSnapshot: Codable, Sendable, Equatable {
                 currentPatternId: String?, sourceActive: Bool,
                 output: OutputStatus? = nil,
                 calibrationLUT: CalibrationLUTStatus? = nil,
-                sdiCodeMapping: SDICodeMapping? = nil,
                 panelChange: PanelChangeNotice? = nil) {
         self.name = name; self.resolution = resolution; self.colorFormat = colorFormat
         self.bitDepth = bitDepth; self.hdrMode = hdrMode; self.refreshRate = refreshRate
@@ -303,7 +289,6 @@ public struct DeviceSnapshot: Codable, Sendable, Equatable {
         self.sourceActive = sourceActive
         self.output = output
         self.calibrationLUT = calibrationLUT
-        self.sdiCodeMapping = sdiCodeMapping
         self.panelChange = panelChange
     }
 }
