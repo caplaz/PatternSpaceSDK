@@ -1,5 +1,6 @@
 // Tests/PatternSpaceSDKServerTests/InputValidatorTests.swift
 import Testing
+import Foundation
 @testable import PatternSpaceSDKServer
 import PatternSpaceSDKCore
 
@@ -80,5 +81,75 @@ import PatternSpaceSDKCore
     }
     @Test func emptyPatternIdRejected() {
         #expect(throws: PSDispatchError.self) { try InputValidator.validatePatternId("") }
+    }
+
+    // MARK: - Calibration LUT upload
+
+    @Test func supportedLUTSizesPass() throws {
+        for size in [17, 33, 65] {
+            #expect(try InputValidator.lutSize(size) == size)
+        }
+    }
+
+    @Test func unsupportedLUTSizeRejected() {
+        for size in [0, 16, 32, 64, 129] {
+            #expect(throws: PSDispatchError.self) { try InputValidator.lutSize(size) }
+        }
+    }
+
+    @Test func lowercaseSHA256AcceptsLowercaseHex() throws {
+        let hash = String(repeating: "0123456789abcdef", count: 4)
+        #expect(try InputValidator.lowercaseSHA256(hash) == hash)
+    }
+
+    @Test func uppercaseOrMalformedSHA256Rejected() {
+        let badHashes = [
+            String(repeating: "A", count: 64),
+            String(repeating: "a", count: 63),
+            String(repeating: "a", count: 65),
+            String(repeating: "z", count: 64),
+            "",
+        ]
+        for hash in badHashes {
+            #expect(throws: PSDispatchError.self) { try InputValidator.lowercaseSHA256(hash) }
+        }
+    }
+
+    @Test func lutChunkDecodesBase64() throws {
+        let data = try InputValidator.lutChunk(base64: "AAAAAAAAAAAAAAAA")
+        #expect(data.count == 12)
+    }
+
+    @Test func lutChunkAcceptsTheMaximumChunkSize() throws {
+        let payload = Data(repeating: 0, count: CalibrationLUTLimits.chunkBytes)
+        #expect(try InputValidator.lutChunk(base64: payload.base64EncodedString()).count == CalibrationLUTLimits.chunkBytes)
+    }
+
+    @Test func lutChunkRejectsNonBase64EmptyAndMisalignedPayloads() {
+        let badChunks = [
+            "not base64!!",
+            "",
+            "AAAAAAAAAAAAAAAAAA", // 13 bytes
+            Data(repeating: 0, count: CalibrationLUTLimits.chunkBytes + 12).base64EncodedString(),
+        ]
+        for chunk in badChunks {
+            #expect(throws: PSDispatchError.self) { try InputValidator.lutChunk(base64: chunk) }
+        }
+    }
+
+    @Test func lutChunkRejectsSamplesThatAreNotFiniteOrOutsideZeroToOne() throws {
+        func chunk(_ value: Float) -> String {
+            var data = Data()
+            for sample in [0, value, 1] as [Float] {
+                withUnsafeBytes(of: sample.bitPattern.littleEndian) { data.append(contentsOf: $0) }
+            }
+            return data.base64EncodedString()
+        }
+        for value: Float in [.nan, .infinity, -.infinity, -0.001, 1.001] {
+            #expect(throws: PSDispatchError.self) { try InputValidator.lutChunk(base64: chunk(value)) }
+        }
+        for value: Float in [0, -0.0, 0.5, 1] {
+            #expect(try InputValidator.lutChunk(base64: chunk(value)).count == 12)
+        }
     }
 }

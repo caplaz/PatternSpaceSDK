@@ -16,9 +16,10 @@ extension JSONRPCDispatcher {
             throw PSDispatchError(.invalidParams, message: "expectedContextGuard must be a bounded nonempty printable token")
         }
         let patch = try InputValidator.patch(params)
+        try requireRangeScalingSupport(patch.rangeScaling)
         try requireSourceActive()
         try await delegate.displayProbe(.init(patch: patch, expectedContextGuard: guardValue), context: context)
-        return .object([:])
+        return try patternResult(patch.rangeScaling)
     }
 
     /// Removes only unsupported new entries; the host's existing namespace and feature contracts remain intact.
@@ -35,6 +36,9 @@ extension JSONRPCDispatcher {
                 namespaces[namespace] = .array(methods.filter { $0 != .string(method) })
             }
             features.removeValue(forKey: feature)
+        }
+        if delegate?.supportsRangeScalingControl != true {
+            features.removeValue(forKey: "rangeScalingControl")
         }
         object["namespaces"] = .object(namespaces)
         object["features"] = .object(features)

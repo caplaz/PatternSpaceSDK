@@ -40,6 +40,30 @@ public protocol PatternSpaceServerDelegate: AnyObject, Sendable {
     /// Hosts without blank support must throw `PSDispatchError(.methodNotFound)`.
     func resumeOutput(context: OutputRequestContext) async throws -> OutputStatus
 
+    /// Opens a calibration LUT upload session (`calibration.beginLUTUpload`).
+    ///
+    /// The host owns the session, keyed by `context.clientID`, and answers
+    /// `cached: true` when it already holds the payload for that hash.
+    /// Hosts without LUT upload support must throw `PSDispatchError(.methodNotFound)`.
+    func beginLUTUpload(_ params: BeginLUTUploadParams, context: OutputRequestContext) async throws -> BeginLUTUploadResult
+
+    /// Accepts one chunk of an open calibration LUT upload (`calibration.uploadLUTChunk`).
+    ///
+    /// Hosts without LUT upload support must throw `PSDispatchError(.methodNotFound)`.
+    func uploadLUTChunk(_ params: UploadLUTChunkParams, context: OutputRequestContext) async throws -> UploadLUTChunkResult
+
+    /// Completes a calibration LUT upload and returns the resulting state
+    /// (`calibration.commitLUTUpload`).
+    ///
+    /// Hosts without LUT upload support must throw `PSDispatchError(.methodNotFound)`.
+    func commitLUTUpload(_ params: CommitLUTUploadParams, context: OutputRequestContext) async throws -> CalibrationLUTStatusResult
+
+    /// Removes the active calibration LUT and returns the resulting state
+    /// (`calibration.clearLUT`).
+    ///
+    /// Hosts without LUT upload support must throw `PSDispatchError(.methodNotFound)`.
+    func clearLUT(context: OutputRequestContext) async throws -> CalibrationLUTStatusResult
+
     // MARK: Read — always invoked
 
     /// Lists available patterns, optionally filtered by category and subcategory.
@@ -88,6 +112,15 @@ public protocol PatternSpaceServerDelegate: AnyObject, Sendable {
     /// Opt-in support; defaults preserve existing 1.0.0 conformers.
     var supportsSignalSnapshot: Bool { get }
     var supportsSignalProbe: Bool { get }
+    /// Whether the host honours `rangeScaling: "none"` on every output it can select.
+    ///
+    /// A host that returns true must apply ``PatchParams/rangeScaling`` in
+    /// `displayPatch` and `displayProbe`, and implement
+    /// `displayColor(_:bitDepth:rangeScaling:context:)`.
+    var supportsRangeScalingControl: Bool { get }
+    /// Fills the output with one color, with the range scaling the request asked for.
+    func displayColor(_ color: PSColor, bitDepth: BitDepth, rangeScaling: RangeScaling?,
+                      context: OutputRequestContext) async throws
 
     /// Read-only immutable evidence with authorization for this authenticated connection, if eligible.
     func signalSnapshot(context: OutputRequestContext) async throws -> SignalSnapshotResponse
@@ -107,6 +140,38 @@ public protocol PatternSpaceServerDelegate: AnyObject, Sendable {
 public extension PatternSpaceServerDelegate {
     var supportsSignalSnapshot: Bool { false }
     var supportsSignalProbe: Bool { false }
+    var supportsRangeScalingControl: Bool { false }
+
+    /// Hosts that have not adopted range scaling keep their four-argument
+    /// behaviour. They never receive an unscaled request: it is refused here as
+    /// well as by the dispatcher, so it cannot be scaled silently.
+    func displayColor(_ color: PSColor, bitDepth: BitDepth, rangeScaling: RangeScaling?,
+                      context: OutputRequestContext) async throws {
+        guard rangeScaling != .unscaled else {
+            throw PSDispatchError(.invalidParams, message: "this host cannot show unscaled values",
+                                  data: .object(["reason": .string("rangeScalingUnsupported")]))
+        }
+        try await displayColor(color, bitDepth: bitDepth, context: context)
+    }
+
+    /// Protocol 1.4 calls default to "not implemented", so a host that has not
+    /// adopted them answers `methodNotFound` instead of failing the request.
+    func beginLUTUpload(_ params: BeginLUTUploadParams, context: OutputRequestContext) async throws -> BeginLUTUploadResult {
+        throw PSDispatchError(.methodNotFound)
+    }
+
+    func uploadLUTChunk(_ params: UploadLUTChunkParams, context: OutputRequestContext) async throws -> UploadLUTChunkResult {
+        throw PSDispatchError(.methodNotFound)
+    }
+
+    func commitLUTUpload(_ params: CommitLUTUploadParams, context: OutputRequestContext) async throws -> CalibrationLUTStatusResult {
+        throw PSDispatchError(.methodNotFound)
+    }
+
+    func clearLUT(context: OutputRequestContext) async throws -> CalibrationLUTStatusResult {
+        throw PSDispatchError(.methodNotFound)
+    }
+
     func signalSnapshot(context: OutputRequestContext) async throws -> SignalSnapshotResponse {
         throw PSDispatchError(.methodNotFound)
     }

@@ -4,8 +4,8 @@ import PatternSpaceSDKCore
 
 @Suite struct SignalSnapshotSchemasTests {
     @Test func minorSDKReleaseRetainsProtocolVersion() {
-        #expect(PatternSpaceProtocolMetadata.sdkVersion == "1.4.0")
-        #expect(PatternSpaceProtocolMetadata.protocolVersion == "1.3")
+        #expect(PatternSpaceProtocolMetadata.sdkVersion == "1.5.0")
+        #expect(PatternSpaceProtocolMetadata.protocolVersion == "1.4")
     }
 
     @Test func forwardTokensAndUnknownFieldsRoundTrip() throws {

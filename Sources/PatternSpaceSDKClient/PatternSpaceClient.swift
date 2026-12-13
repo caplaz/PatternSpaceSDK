@@ -22,13 +22,25 @@ public struct PatternSpaceService: Sendable {
 }
 
 /// Errors raised by the high-level PatternSpace client.
-public enum PatternSpaceClientError: Error, LocalizedError, Sendable {
+public enum PatternSpaceClientError: Error, LocalizedError, Equatable, Sendable {
     /// The WebSocket transport disconnected while a request was pending.
     case disconnected
+
+    /// The host does not support the feature the call needs.
+    case featureUnavailable(String)
+
+    /// The call was rejected before it was sent: the argument does not fit the protocol.
+    case invalidArgument(String)
+
+    /// The host's answer does not fit the protocol.
+    case invalidResponse(String)
 
     public var errorDescription: String? {
         switch self {
         case .disconnected: return "The server closed the connection"
+        case .featureUnavailable(let feature): return "The host does not support \(feature)"
+        case .invalidArgument(let detail): return "Invalid argument: \(detail)"
+        case .invalidResponse(let detail): return "Invalid response: \(detail)"
         }
     }
 }
@@ -53,6 +65,9 @@ public final class PatternSpaceClient: @unchecked Sendable {
 
     /// Output blank and resume methods.
     public let output: OutputNamespace
+
+    /// Calibration LUT upload methods.
+    public let calibration: CalibrationNamespace
 
     private let service: PatternSpaceService
     private let token: String?
@@ -90,6 +105,7 @@ public final class PatternSpaceClient: @unchecked Sendable {
         display = DisplayNamespace(session: session, transport: transport)
         capabilities = CapabilitiesNamespace(session: session, transport: transport)
         output = OutputNamespace(session: session, transport: transport)
+        calibration = CalibrationNamespace(session: session, transport: transport)
 
         // Both callbacks run on the transport's serial queue, so responses,
         // notifications and disconnects are handled in socket order.
@@ -111,6 +127,9 @@ public final class PatternSpaceClient: @unchecked Sendable {
             } else {
                 session.failPending(generation: disconnect.generation, with: PatternSpaceClientError.disconnected)
             }
+            // The capabilities belong to the connection that reported them: the next host may be
+            // a different version, so they are read again after a reconnect.
+            session.invalidateCapabilities(endedGeneration: disconnect.generation)
             self?.handleDisconnect(disconnect)
         }
     }
@@ -150,6 +169,9 @@ public final class PatternSpaceClient: @unchecked Sendable {
     /// lifecycle order.
     private func startConnectionLocked() {
         lifecycleGeneration &+= 1
+        // The capabilities belong to a connection: the host reached by the new socket may be a
+        // different version, so they are read again instead of trusted.
+        session.invalidateCapabilities()
         transport.connect(to: service.endpoint, token: token, tag: lifecycleGeneration)
     }
 

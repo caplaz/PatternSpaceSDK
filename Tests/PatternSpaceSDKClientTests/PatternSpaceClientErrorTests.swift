@@ -12,4 +12,19 @@ import PatternSpaceSDKClient
         let error: Error = PatternSpaceClientError.disconnected
         #expect(error.localizedDescription == "The server closed the connection")
     }
+
+    @Test func featureUnavailableErrorDescription() {
+        #expect(PatternSpaceClientError.featureUnavailable("calibrationLUTUpload").errorDescription
+                == "The host does not support calibrationLUTUpload")
+    }
+
+    @Test func invalidArgumentErrorDescription() {
+        #expect(PatternSpaceClientError.invalidArgument("a chunk must not be empty").errorDescription
+                == "Invalid argument: a chunk must not be empty")
+    }
+
+    @Test func invalidResponseErrorDescription() {
+        #expect(PatternSpaceClientError.invalidResponse("no upload id").errorDescription
+                == "Invalid response: no upload id")
+    }
 }

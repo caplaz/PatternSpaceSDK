@@ -49,7 +49,7 @@ import Foundation
           "appVersion":"1.1.0",
           "buildNumber":"123",
           "sdkVersion":"0.7.4",
-          "protocolVersion":"1.3",
+          "protocolVersion":"1.4",
           "outputColorPresetId":"hdrBT2020PQ",
           "selectedMeasurementRange":"legal",
           "outputColorPresetImplementationStatus":"native",
@@ -171,5 +171,50 @@ import Foundation
 
         #expect(obj.object?["connectedClients"] == nil)
         #expect(obj.object?["authenticated"] == JSONValue.bool(true))
+    }
+
+    // MARK: - 1.5 additions
+
+    @Test func oldStatusJSONDecodesWithoutPanelChange() throws {
+        let status = try JSONDecoder().decode(DeviceStatus.self, from: Data(statusJSON.utf8))
+        #expect(status.panelChange == nil)
+    }
+
+    @Test func deviceStatusCarriesPanelChange() throws {
+        let json = """
+        {"currentPatternId":"Color-One-Red","sourceActive":true,
+         "panelChange":{"from":"builtin","to":"outer"}}
+        """
+
+        let status = try JSONDecoder().decode(DeviceStatus.self, from: Data(json.utf8))
+
+        #expect(status.panelChange?.from == "builtin")
+        #expect(status.panelChange?.to == "outer")
+    }
+
+    @Test func oldDeviceSnapshotDecodesWithoutPanelChange() throws {
+        let snapshot = try JSONDecoder().decode(DeviceSnapshot.self, from: Data(snapshotJSON.utf8))
+        #expect(snapshot.panelChange == nil)
+    }
+
+    @Test func deviceSnapshotCarriesPanelChange() throws {
+        let json = """
+        {"name":"PS","resolution":{"width":3840,"height":2160},"colorFormat":"RGB",
+         "bitDepth":10,"hdrMode":"HDR10","refreshRate":60,"outputRange":"full",
+         "currentPatternId":null,"sourceActive":false,
+         "panelChange":{"from":"outer","to":"builtin"}}
+        """
+
+        let snapshot = try JSONDecoder().decode(DeviceSnapshot.self, from: Data(json.utf8))
+
+        #expect(snapshot.panelChange?.from == "outer")
+        #expect(snapshot.panelChange?.to == "builtin")
+    }
+
+    @Test func panelChangeNoticeRoundTripKeepsTheValues() throws {
+        let notice = PanelChangeNotice(from: "builtin", to: "outer")
+        let encoded = try JSONEncoder().encode(notice)
+        let decoded = try JSONDecoder().decode(PanelChangeNotice.self, from: encoded)
+        #expect(decoded == notice)
     }
 }

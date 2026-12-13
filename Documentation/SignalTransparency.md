@@ -1,6 +1,6 @@
 # Signal transparency (SDK 1.1.0)
 
-These optional additions retain PatternSpace JSON protocol 1.3. Evidence has its own schema version, currently 1. No new listener, credential, dependency or physical output behavior is introduced.
+These optional additions retain PatternSpace JSON protocol 1.3 — the protocol moved to 1.4 in SDK 1.5.0 for unrelated features, and the signal routes are unchanged. Evidence has its own schema version, currently 1. No new listener, credential, dependency or physical output behavior is introduced.
 
 ## Discovery and compatibility
 

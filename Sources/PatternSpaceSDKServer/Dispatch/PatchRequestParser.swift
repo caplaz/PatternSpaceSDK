@@ -1,6 +1,16 @@
 import PatternSpaceSDKCore
 
 extension InputValidator {
+    /// Reads the optional `rangeScaling` field; absent and `null` are the same.
+    static func rangeScaling(_ params: JSONValue?) throws -> RangeScaling? {
+        guard let value = params?.object?["rangeScaling"], value != .null else { return nil }
+        guard let raw = value.string, let scaling = RangeScaling(rawValue: raw) else {
+            throw PSDispatchError(.invalidParams, message: "rangeScaling must be 'output' or 'none'",
+                                  data: .object(["reason": .string("badRangeScaling")]))
+        }
+        return scaling
+    }
+
     static func patch(_ params: JSONValue?) throws -> PatchParams {
         let obj = params?.object ?? [:]
         guard let bg = obj["background"]?.object,
@@ -31,6 +41,7 @@ extension InputValidator {
             return PatchRectangle(color: PSColor(r: r, g: g, b: b), x: x, y: y, width: width, height: height)
         }
 
-        return PatchParams(background: PSColor(r: br, g: bg_g, b: bb), rectangles: rectangles, bitDepth: bitDepth)
+        return PatchParams(background: PSColor(r: br, g: bg_g, b: bb), rectangles: rectangles, bitDepth: bitDepth,
+                           rangeScaling: try rangeScaling(params))
     }
 }

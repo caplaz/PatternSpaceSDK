@@ -17,7 +17,7 @@ Bonjour service type:
 _patternspace._tcp
 ```
 
-The server advertises `protocolVersion=1.3` and `authRequired=true|false` in the TXT record.
+The server advertises `protocolVersion=1.4` and `authRequired=true|false` in the TXT record.
 
 ## Authentication
 
@@ -63,9 +63,9 @@ Returns protocol, app, SDK, route, feature, platform, and auth metadata. Integra
   "jsonrpc": "2.0",
   "id": 0,
   "result": {
-    "protocolVersion": "1.3",
+    "protocolVersion": "1.4",
     "app": { "name": "PatternSpace", "version": "1.3.0", "build": "1" },
-    "sdkVersion": "1.4.0",
+    "sdkVersion": "1.5.0",
     "platform": "macOS",
     "authRequired": true,
     "namespaces": {
@@ -73,7 +73,8 @@ Returns protocol, app, SDK, route, feature, platform, and auth metadata. Integra
       "device": ["info", "status"],
       "display": ["list", "setPeakWhite", "listOutputColorPresets", "getOutputColorPreset", "setOutputColorPreset", "setMeasurementRange"],
       "output": ["blank", "resume"],
-      "pattern": ["display", "displayColor", "displayPatch", "clear", "list", "get"]
+      "pattern": ["display", "displayColor", "displayPatch", "clear", "list", "get"],
+      "calibration": ["beginLUTUpload", "uploadLUTChunk", "commitLUTUpload", "clearLUT"]
     },
     "features": {
       "events": true,
@@ -83,7 +84,9 @@ Returns protocol, app, SDK, route, feature, platform, and auth metadata. Integra
       "measurementRange": true,
       "catalogPatterns": true,
       "customICCBuilder": false,
-      "httpBridge": false
+      "httpBridge": false,
+      "rangeScalingControl": true,
+      "calibrationLUTUpload": true
     },
     "outputBlank": true
   }
@@ -92,7 +95,74 @@ Returns protocol, app, SDK, route, feature, platform, and auth metadata. Integra
 
 `outputBlank` is a top-level optional flag (absent from older hosts). Call `output.*` only when it is `true`. The SDK route manifest always lists the `output` namespace, so hosts that do not implement blanking reply `methodNotFound` (`-32601`) and omit `outputBlank`.
 
+Protocol `1.4` adds two optional feature flags:
+
+| Flag | Meaning |
+| --- | --- |
+| `rangeScalingControl` | The host honours [`rangeScaling`](#values-bit-depth-and-range-scaling) on pattern calls, on every output it can select. Check it before sending `"rangeScaling": "none"`. |
+| `calibrationLUTUpload` | The host accepts chunked calibration LUT uploads. Check it before calling the `calibration.*` methods. |
+
+Both are absent from hosts that speak protocol `1.3` or earlier, so a client must read "absent" as "unsupported". This check is not optional for `rangeScaling`: an older host ignores parameters it does not know, so it would accept the patch and range-scale it without any error. The Swift client reads `capabilities.list` once per connection and throws `PatternSpaceClientError.featureUnavailable` before sending a call the host does not support; a host that advertises a flag it does not implement answers `methodNotFound`, which the client maps to the same error. After a reconnect the client reads the capabilities again, because the next host may be a different version.
+
 ## Pattern Methods
+
+### Values, bit depth and range scaling
+
+Applies to `pattern.displayColor`, `pattern.displayPatch` and `pattern.displayProbe`.
+
+Color channels are normalized `0.0...1.0`. To name an exact code `c` at depth `n`, send `c / (2ⁿ − 1)` with `"bitDepth": n`. On DeckLink SDI, use the depth of the current output, reported by `device.info` as `bitDepth`: at another depth the host converts the value, and the code is not guaranteed. See [Which value to send](#which-value-to-send) for screen outputs.
+
+`rangeScaling` is optional and says what the host does with the values:
+
+| Value | Meaning |
+| --- | --- |
+| `output` | Default, and the behaviour of protocol `1.3` and earlier. The host scales the values to the range of its current output: full-range values are legal-encoded where that output is legal (video) range. |
+| `none` | The host does no range scaling. `value × (2ⁿ − 1)` is the code it hands to the output, so sub-black and super-white codes can be sent. |
+
+With `none`:
+
+- The host clamps to the codes the output can carry.
+- A colour-format conversion the output needs, such as RGB to YCbCr, is done without rescaling the range.
+- It overrides the host's measurement range and the range of the output format for this request only. No setting changes, and the format's range still sets the signalling.
+- A calibration LUT, when active, is applied to the values first.
+- It covers range scaling only. On a screen output, colour presets, the operating system and the display itself can still change values.
+
+```json
+{ "jsonrpc": "2.0", "id": 5, "method": "pattern.displayColor",
+  "params": { "r": 0.9188660801564027, "g": 0.9188660801564027, "b": 0.9188660801564027,
+              "bitDepth": 10, "rangeScaling": "none" } }
+```
+
+```json
+{ "jsonrpc": "2.0", "id": 5, "result": { "rangeScaling": "none" } }
+```
+
+Here the value is 940 / 1023, so the output code is 940.
+
+The field applies to the request that carries it and to nothing else: send it on every patch that needs it. There is no connection state to set up, restore after a reconnect, or lose when another source takes over.
+
+A request that carries `rangeScaling` is answered with `{"rangeScaling": …}`, naming what was applied; without the field the result stays `{}`. Treat a `none` request whose result does not say `none` as not honoured. Errors are `invalidParams` (`-32602`) with `data.reason`:
+
+| Reason | Meaning |
+| --- | --- |
+| `badRangeScaling` | The value is neither `output` nor `none`. An explicit `null` counts as absent. |
+| `rangeScalingUnsupported` | `none` was sent to a host that cannot honour it. Nothing was displayed. |
+
+#### Which value to send
+
+A client does not need to know whether the host drives a screen or DeckLink SDI. `rangeScaling` says what the client's values mean, not what the host is connected to.
+
+| The client's values are | Send | Who chooses legal or full |
+| --- | --- | --- |
+| Final output codes, as from a calibration engine that applies its own range | `none` on every patch | The client. For 10-bit legal range send 64 and 940; for full range send 0 and 1023 (SDI clamps these to 4 and 1019). |
+| Full-range colours that the host should show correctly | Nothing, or `output` | The host, from its current output. |
+
+`none` sets the code values, not the range that the output tells the display to expect. The person must set PatternSpace and the display to the range the client's codes are in. What a client can check depends on the output:
+
+- **DeckLink SDI.** `device.info` reports the SDI format: `bitDepth` (10 or 12) and `outputRange` (`video`, meaning legal, or `full`). Send codes at that depth, and warn if the client's range does not match `outputRange`, because the display would read the levels wrongly.
+- **Screen output on macOS.** `device.info` reports fixed values (`bitDepth` 10, `outputRange` `full`) that do not describe the link to the display. Declare the depth of your own codes, and do not infer the signal range from these fields.
+
+On macOS, `device.status` omits `selectedDisplayId` while DeckLink SDI is selected (app version 2.6.0 and later). Only DeckLink SDI output is code-exact, apart from the clamp to reserved codes and a YCbCr conversion; on a screen output `none` cannot promise which codes reach the cable.
 
 ### `pattern.displayColor`
 
@@ -108,7 +178,7 @@ Displays an RGB color. By default the color fills the whole screen. When `size` 
 }
 ```
 
-Color channels are normalized `0.0...1.0`. `size` is optional, defaults to `100`, and must be in `(0, 100]`. A `size` of `10` means 10% of total screen area; the centered rectangle side length is `sqrt(size / 100)`.
+Color channels are normalized `0.0...1.0` (see [Values, bit depth and range scaling](#values-bit-depth-and-range-scaling), which also covers the optional `rangeScaling`). `size` is optional, defaults to `100`, and must be in `(0, 100]`. A `size` of `10` means 10% of total screen area; the centered rectangle side length is `sqrt(size / 100)`.
 
 ### `pattern.displayPatch`
 
@@ -130,7 +200,7 @@ Displays one or more normalized rectangles over one background color. Rectangles
 }
 ```
 
-Rectangle coordinates are normalized display-space values. `(0, 0)` is the top-left of the active output and `(1, 1)` is the bottom-right. Each rectangle must fit inside the normalized display space. A patch may contain up to 64 rectangles.
+Rectangle coordinates are normalized display-space values. `(0, 0)` is the top-left of the active output and `(1, 1)` is the bottom-right. Each rectangle must fit inside the normalized display space. A patch may contain up to 64 rectangles. `rangeScaling` is optional and applies to the background and every rectangle (see [Values, bit depth and range scaling](#values-bit-depth-and-range-scaling)).
 
 ### `pattern.clear`
 
@@ -184,6 +254,15 @@ Returns runtime state: current pattern id, JSON source activity, selected source
 When the host reports output ownership and blank state, `device.status` includes an optional `output` object with the [`OutputStatus`](#outputstatus) shape.
 
 When the host applies a calibration LUT to patch output, `device.status` includes an optional `calibrationLUT` object with the [`CalibrationLUTStatus`](#calibrationlutstatus) shape. The same object appears on the `device.statusChanged` payload, so clients learn about LUT changes without polling.
+
+`device.status` also carries an optional `panelChange` object:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `from` | string | The panel that was showing output before the change. |
+| `to` | string | The panel that is showing output after the change. |
+
+The host pauses live output when the panel showing it changes — a folded screen, a different panel of a dual-screen device, or a reconfigured display — and reports the transition until a new patch supersedes it. Both fields are open strings: hosts report their own panel vocabulary and clients must accept values they do not know. The object is absent when no panel change is pending.
 
 Protocol `1.2` no longer defines the legacy typed color-management mode fields. Hosts using output presets should report `outputColorPresetId` and `outputColorPresetImplementationStatus`.
 
@@ -475,8 +554,17 @@ SDI values:
 
 - Declare the container's bit depth in patch requests: 12 for an R12L format,
   10 otherwise. SDI accepts 8, 10 and 12.
-- Send full-range values. The host does the legal encoding for video-range
-  formats.
+- By default (`rangeScaling` absent or `output`) send full-range values. The
+  host does the legal encoding for video-range formats.
+- With `"rangeScaling": "none"`, `value × (2ⁿ − 1)` is the SDI code:
+  - codes are clamped to 4–1019 at 10-bit and 16–4079 at 12-bit, the codes SDI
+    does not reserve;
+  - RGB 4:4:4 formats carry the codes as sent;
+  - YCbCr 4:2:2 formats convert with the format's matrix (BT.709 for SDR,
+    BT.2020 for HDR) without range scaling: `Y = (2ⁿ − 1) · Y′`,
+    `C = (2ⁿ − 1) · C′ + 2ⁿ⁻¹`. Greys keep their code in Y with neutral Cb and
+    Cr; saturated colours can leave the legal codes and be clamped;
+  - the format's range sets only the payload ID signalled on the wire.
 - Output that is not confirmed within 2 seconds fails, and later requests fail
   with `reason: "outputRecoveryRequired"` until the output is recovered on the
   Mac.
@@ -485,7 +573,7 @@ SDI values:
 
 Output methods blank and restore the host output on purpose (for example, black between measurements while a calibration run is paused) and report who owns the content underneath. They have the same trust boundary as the `pattern.*` write methods: the connection must have passed token authentication, and the JSON source must be active (`sourceNotActive`, `-32005`, otherwise). The server attaches the sending connection's identity to each request; it is never read from params, and requests from an evicted or closed connection cannot change output.
 
-Neither method takes parameters. `params` may be absent, `{}`, or `[]`. Non-empty params, `null`, and scalar values return `invalidParams` (`-32602`).
+`output.blank` and `output.resume` take no parameters. `params` may be absent, `{}`, or `[]`. Non-empty params, `null`, and scalar values return `invalidParams` (`-32602`).
 
 ### `output.blank`
 
@@ -562,7 +650,7 @@ The `output` field is absent from hosts that do not report it.
 | --- | --- | --- |
 | `state` | string | `off`, `active` or `blocked`. Open string: clients must accept unknown values. |
 | `name` | string or null | File name of the loaded LUT; `null` when no LUT is loaded. |
-| `checksum` | string or null | SHA-256 of the LUT file, lowercase hex; `null` when no LUT is loaded. |
+| `checksum` | string or null | SHA-256, lowercase hex; `null` when no LUT is loaded. For a LUT sent with `calibration.*` it is the hash of the payload bytes, the same `sha256` the client sent. For a LUT loaded from a file on the host it is the hash of that file. |
 | `blockedReason` | string or null | `needsPro`, `needsDeviceNativeOrSDI` or `deviceNativeUnavailable` when the state is `blocked`; `null` otherwise. Open string. |
 | `sdiOutput` | string or null | SDI only: `pending`, `confirmed`, `notConfirmed` or `blanked`; `null` away from SDI. Open string. |
 
@@ -576,7 +664,146 @@ The `output` field is absent from hosts that do not report it.
 }
 ```
 
-The object is read-only: the protocol exposes no route that loads, applies or clears a calibration LUT. It is absent from hosts that do not report it.
+The object is read-only. It reports the LUT the host holds; the routes that change it are in the next section.
+
+## Calibration LUT Methods
+
+Protocol `1.4` adds the `calibration` namespace, which uploads a calibration LUT to the host. The host owns the upload session, the stored LUT and the cache; the SDK holds no upload state.
+
+Check `capabilities.features.calibrationLUTUpload == true` before calling these methods. Hosts that do not implement them answer `methodNotFound` (`-32601`) and omit the flag.
+
+These calls configure the host rather than write output, so they do not require an active JSON source. They are still bound to the authenticated connection.
+
+### Payload format
+
+A LUT is a cube of `size³` RGB samples, each sample three Float32 values (red, green, blue). The transfer is little-endian Float32 in `.cube` order (red fastest), so the whole payload is `12 · size³` bytes and every sample must be finite and within `0…1`.
+
+| `size` | RGB samples | Payload bytes | Chunks |
+| --- | --- | --- | --- |
+| 17 | 14,739 | 58,956 | 2 |
+| 33 | 107,811 | 431,244 | 10 |
+| 65 | 823,875 | 3,295,500 | 74 |
+
+### Why the payload is chunked
+
+A WebSocket frame holds at most 65,536 bytes and the server drops fragmented messages, so every request must fit in one frame. A chunk carries exactly 45,000 raw bytes, the last one the remainder. The size is fixed in protocol `1.4`: `chunkBytes` in the `begin` result is always 45,000, a multiple of 12, so a chunk holds whole RGB samples. That is 60,000 base64 characters and still fits with the JSON envelope, **as long as `/` is sent as it is**. JSON allows writing it as `\/`, and some encoders do by default; base64 can be mostly `/` (samples just below 1.0 are), so escaping can push a chunk past the limit and the connection is dropped. The host accepts 60 requests per second, so a client paces the chunks rather than sending them back to back: a 65³ upload is 76 requests and takes about three seconds at the SDK client's default 20 ms interval.
+
+### `calibration.beginLUTUpload`
+
+Opens an upload session for one payload.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 30,
+  "method": "calibration.beginLUTUpload",
+  "params": { "size": 17, "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }
+}
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 30,
+  "result": { "cached": false, "uploadId": "5F1C…", "chunkCount": 2, "chunkBytes": 45000 }
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `size` | integer | Cube size: 17, 33 or 65. |
+| `sha256` | string | Lowercase hex SHA-256 of the payload bytes. |
+| `cached` | boolean | The host already holds this payload; the client may skip straight to `calibration.commitLUTUpload`. |
+| `uploadId` | string or null | Host-minted session identifier; `null` when cached. |
+| `chunkCount` | integer or null | Chunks the host expects; `null` when cached. |
+| `chunkBytes` | integer or null | Raw bytes per chunk the host expects; `null` when cached. |
+
+The hash addresses the payload, so the host can recognise a LUT it already holds and skip the transfer.
+
+### `calibration.uploadLUTChunk`
+
+Sends one chunk. Chunks are sent in ascending `index` order, starting at 0.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 31,
+  "method": "calibration.uploadLUTChunk",
+  "params": { "uploadId": "5F1C…", "index": 0, "data": "AAAA…" }
+}
+```
+
+```json
+{ "jsonrpc": "2.0", "id": 31, "result": { "received": 45000 } }
+```
+
+`data` is the base64 of the chunk's raw bytes. `received` is the number of raw bytes the host has for this upload so far.
+
+### `calibration.commitLUTUpload`
+
+Completes the upload and returns the host's LUT state.
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 32,
+  "method": "calibration.commitLUTUpload",
+  "params": {
+    "uploadId": "5F1C…",
+    "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    "name": "calibration.cube",
+    "apply": true
+  }
+}
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 32,
+  "result": {
+    "calibrationLUT": {
+      "state": "active",
+      "name": "calibration.cube",
+      "checksum": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "blockedReason": null,
+      "sdiOutput": "confirmed"
+    }
+  }
+}
+```
+
+`uploadId` is required after an upload and omitted when the host reported the payload as cached. `name` and `apply` are optional. `"apply": true` asks the host to apply the LUT to patch output immediately; when it is absent or `false` the LUT is stored and not applied. The host reports the outcome through `calibrationLUT`: the LUT is in use only when `state` is `active` and `checksum` equals the `sha256` you sent.
+
+The LUT takes full-range `0…1` input and gives full-range `0…1` output. It is applied to patch values before any range scaling, so with `"rangeScaling": "none"` it works directly on the client's codes.
+
+The host verifies the byte count and the hash against what it received. A failed commit leaves the previous LUT state in place; start again from `begin`.
+
+### `calibration.clearLUT`
+
+Removes the active LUT and returns the host's state. It takes no parameters.
+
+```json
+{ "jsonrpc": "2.0", "id": 33, "method": "calibration.clearLUT" }
+```
+
+### Failure reasons
+
+The `calibration.*` calls fail with `invalidParams` (`-32602`) and a `data.reason`:
+
+| Reason | Meaning |
+| --- | --- |
+| `badSize` | `size` is not 17, 33 or 65. |
+| `badHash` | `sha256` is not 64 lowercase hex characters. |
+| `badChunk` | `data` is not base64, is empty, does not hold whole RGB samples, exceeds 45,000 decoded bytes, has the wrong length for its position, or holds a value that is not a finite number in `0…1`. |
+| `outOfOrder` | The chunk `index` is negative or is not the next one expected. |
+| `unknownUpload` | No open upload has this `uploadId`: it was never issued, was replaced by a later `begin`, or ended with its connection. Also a commit without `uploadId` for a payload the host does not hold. |
+| `incompleteUpload` | `commit` arrived before every chunk. |
+| `hashMismatch` | The received bytes do not have the `sha256` given. |
+
+Entitlement failures use `notAuthorized` (`-32009`) with `reason: "requiresPro"`. A host that does not implement a call answers `methodNotFound` (`-32601`).
+
+See [Calibration LUT upload](LUTUpload.md) for a worked example.
 
 ## Errors
 
@@ -636,3 +863,5 @@ Sent when display inventory, selected display, Peak White values, or output pres
 - Maximum WebSocket payload size: 65,536 bytes
 - Client frames must be masked
 - Fragmented frames are not accepted in the initial implementation
+- Maximum 60 requests per second per connection; excess requests fail with `rateLimitExceeded` (`-32006`)
+- A calibration LUT chunk carries at most 45,000 raw bytes, which is 60,000 base64 characters

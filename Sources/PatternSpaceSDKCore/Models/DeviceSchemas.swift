@@ -56,7 +56,11 @@ public struct CalibrationLUTStatus: Codable, Sendable, Equatable {
     /// File name of the loaded LUT, if any.
     public let name: String?
 
-    /// SHA-256 of the LUT file, lowercase hex.
+    /// SHA-256, lowercase hex.
+    ///
+    /// For a LUT sent with `calibration.*` it is the hash of the payload bytes, the same digest
+    /// the upload is addressed by. For a LUT loaded from a file on the host it is the hash of
+    /// that file.
     public let checksum: String?
 
     /// `needsPro`, `needsDeviceNativeOrSDI` or `deviceNativeUnavailable` when the state is `blocked`.
@@ -147,6 +151,9 @@ public struct DeviceStatus: Codable, Sendable, Equatable {
     /// Calibration LUT state; nil from hosts that do not report it.
     public let calibrationLUT: CalibrationLUTStatus?
 
+    /// Pending output panel change; nil when no panel change is outstanding.
+    public let panelChange: PanelChangeNotice?
+
     /// Creates a runtime status value.
     public init(currentPatternId: String?, sourceActive: Bool) {
         self.init(
@@ -172,7 +179,8 @@ public struct DeviceStatus: Codable, Sendable, Equatable {
             clipOnsetNits: nil,
             clipOnsetPQSignal: nil,
             output: nil,
-            calibrationLUT: nil
+            calibrationLUT: nil,
+            panelChange: nil
         )
     }
 
@@ -200,7 +208,8 @@ public struct DeviceStatus: Codable, Sendable, Equatable {
         clipOnsetNits: Double? = nil,
         clipOnsetPQSignal: Double? = nil,
         output: OutputStatus? = nil,
-        calibrationLUT: CalibrationLUTStatus? = nil
+        calibrationLUT: CalibrationLUTStatus? = nil,
+        panelChange: PanelChangeNotice? = nil
     ) {
         self.currentPatternId = currentPatternId
         self.sourceActive = sourceActive
@@ -225,6 +234,7 @@ public struct DeviceStatus: Codable, Sendable, Equatable {
         self.clipOnsetPQSignal = clipOnsetPQSignal
         self.output = output
         self.calibrationLUT = calibrationLUT
+        self.panelChange = panelChange
     }
 }
 
@@ -263,18 +273,23 @@ public struct DeviceSnapshot: Codable, Sendable, Equatable {
     /// Calibration LUT state; nil from hosts that do not report it.
     public let calibrationLUT: CalibrationLUTStatus?
 
+    /// Pending output panel change; nil when no panel change is outstanding.
+    public let panelChange: PanelChangeNotice?
+
     /// Creates a full device state snapshot.
     public init(name: String, resolution: Resolution, colorFormat: String,
                 bitDepth: Int, hdrMode: String, refreshRate: Int, outputRange: String,
                 currentPatternId: String?, sourceActive: Bool,
                 output: OutputStatus? = nil,
-                calibrationLUT: CalibrationLUTStatus? = nil) {
+                calibrationLUT: CalibrationLUTStatus? = nil,
+                panelChange: PanelChangeNotice? = nil) {
         self.name = name; self.resolution = resolution; self.colorFormat = colorFormat
         self.bitDepth = bitDepth; self.hdrMode = hdrMode; self.refreshRate = refreshRate
         self.outputRange = outputRange; self.currentPatternId = currentPatternId
         self.sourceActive = sourceActive
         self.output = output
         self.calibrationLUT = calibrationLUT
+        self.panelChange = panelChange
     }
 }
 

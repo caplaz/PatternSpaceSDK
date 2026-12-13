@@ -47,7 +47,9 @@ private func errorCode(_ data: Data) throws -> JSONValue? {
     private let outputMethods = ["output.blank", "output.resume"]
 
     @Test func routeManifestListsOutputNamespace() {
-        #expect(JSONRPCDispatcher.routeManifest["output"]?.sorted() == ["blank", "resume"])
+        #expect(JSONRPCDispatcher.routeManifest["output"]?.sorted() == [
+            "blank", "resume"
+        ])
     }
 
     @Test func outputNotConfirmedUsesUnusedCode() {

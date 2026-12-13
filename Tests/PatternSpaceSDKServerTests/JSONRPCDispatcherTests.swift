@@ -278,6 +278,12 @@ import PatternSpaceSDKCore
         #expect(JSONRPCDispatcher.routeManifest["display"]?.contains("setColorManagementMode") != true)
     }
 
+    @Test func routeManifestListsNewMethods() {
+        #expect(JSONRPCDispatcher.routeManifest["calibration"]?.sorted() == [
+            "beginLUTUpload", "clearLUT", "commitLUTUpload", "uploadLUTChunk"
+        ])
+    }
+
     @Test func displayListOutputColorPresetsDispatchesOpenStringIDs() async throws {
         let mock = MockDelegate()
         let d = JSONRPCDispatcher(delegate: mock)
@@ -440,6 +446,12 @@ import PatternSpaceSDKCore
             return #"{"displayId":"69734272","presetId":"hdrBT2020PQ"}"#
         case "display.setMeasurementRange":
             return #"{"displayId":"69734272","measurementRange":"legal"}"#
+        case "calibration.beginLUTUpload":
+            return #"{"size":17,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#
+        case "calibration.uploadLUTChunk":
+            return #"{"uploadId":"upload-1","index":0,"data":"AAAAAAAA"}"#
+        case "calibration.commitLUTUpload":
+            return #"{"uploadId":"upload-1","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","name":"a.cube","apply":true}"#
         default:
             return "{}"
         }

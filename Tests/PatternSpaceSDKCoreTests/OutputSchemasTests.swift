@@ -208,4 +208,31 @@ import Foundation
         let decoded = try JSONDecoder().decode(CapabilitiesResult.self, from: data)
         #expect(decoded.outputBlank == nil)
     }
+
+    @Test func oldFeaturesDecodeWithNewFlagsNil() throws {
+        let json = """
+        {"events":true,"displayInventory":true,"peakWhiteControl":true,
+         "outputColorPresets":true,"measurementRange":true,"catalogPatterns":true,
+         "customICCBuilder":false,"httpBridge":false}
+        """
+
+        let features = try JSONDecoder().decode(CapabilityFeatures.self, from: Data(json.utf8))
+
+        #expect(features.rangeScalingControl == nil)
+        #expect(features.calibrationLUTUpload == nil)
+    }
+
+    @Test func newFeatureFlagsRoundTrip() throws {
+        let features = CapabilityFeatures(
+            events: true, displayInventory: true, peakWhiteControl: true,
+            outputColorPresets: true, measurementRange: true, catalogPatterns: true,
+            customICCBuilder: false, httpBridge: false,
+            rangeScalingControl: true, calibrationLUTUpload: true
+        )
+
+        let decoded = try roundTrip(features)
+
+        #expect(decoded.rangeScalingControl == true)
+        #expect(decoded.calibrationLUTUpload == true)
+    }
 }

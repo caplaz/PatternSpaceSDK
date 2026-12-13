@@ -25,6 +25,10 @@ public struct CapabilityFeatures: Codable, Sendable, Equatable {
     public let httpBridge: Bool
     public let signalSnapshot: Bool?
     public let signalProbe: Bool?
+    /// Whether the host honours `rangeScaling` on pattern calls, on every output it can select.
+    public let rangeScalingControl: Bool?
+    /// Whether the host accepts chunked calibration LUT uploads.
+    public let calibrationLUTUpload: Bool?
 
     public init(
         events: Bool,
@@ -36,7 +40,9 @@ public struct CapabilityFeatures: Codable, Sendable, Equatable {
         customICCBuilder: Bool,
         httpBridge: Bool,
         signalSnapshot: Bool? = nil,
-        signalProbe: Bool? = nil
+        signalProbe: Bool? = nil,
+        rangeScalingControl: Bool? = nil,
+        calibrationLUTUpload: Bool? = nil
     ) {
         self.events = events
         self.displayInventory = displayInventory
@@ -48,6 +54,8 @@ public struct CapabilityFeatures: Codable, Sendable, Equatable {
         self.httpBridge = httpBridge
         self.signalSnapshot = signalSnapshot
         self.signalProbe = signalProbe
+        self.rangeScalingControl = rangeScalingControl
+        self.calibrationLUTUpload = calibrationLUTUpload
     }
 }
 

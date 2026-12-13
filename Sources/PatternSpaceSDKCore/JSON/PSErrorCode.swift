@@ -91,4 +91,11 @@ public struct PSDispatchError: Error, Sendable {
         self.message = message ?? code.defaultMessage
         self.data = data
     }
+
+    /// The failure's `data.reason`, when the host sent one.
+    ///
+    /// The reasons are an open vocabulary: `badSize`, `badHash`, `badChunk`,
+    /// `outOfOrder`, `badRangeScaling` and `rangeScalingUnsupported` are the ones the
+    /// SDK sends, and a host may add its own.
+    public var reason: String? { data?.object?["reason"]?.string }
 }

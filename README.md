@@ -2,7 +2,7 @@
 
 WebSocket JSON-RPC SDK for PatternSpace integration.
 
-PatternSpaceSDK gives calibration tools and automation clients a typed Swift interface for discovering PatternSpace devices, connecting over WebSocket, displaying patterns, querying capabilities, inspecting richer device/display state, adjusting Peak White, discovering output color presets, blanking and resuming output, and receiving live status events.
+PatternSpaceSDK gives calibration tools and automation clients a typed Swift interface for discovering PatternSpace devices, connecting over WebSocket, displaying patterns, querying capabilities, inspecting richer device/display state, adjusting Peak White, discovering output color presets, blanking and resuming output, sending unscaled output codes, uploading calibration LUTs, and receiving live status events.
 
 ## Features
 
@@ -12,17 +12,17 @@ PatternSpaceSDK gives calibration tools and automation clients a typed Swift int
 - JSON-RPC 2.0 request and notification envelopes
 - WebSocket transport over Network.framework
 - Optional bearer-token authentication
-- Client API for capabilities, pattern, device, display, and output namespaces
+- Client API for capabilities, pattern, device, display, output and calibration namespaces
 - Server API for embedding the protocol in PatternSpace-compatible apps
 - Swift Testing coverage for core JSON models, dispatch, input validation, WebSocket upgrade, and frame handling
 
 ## Requirements
 
 - Swift 5.9+
-- macOS 12+
-- iOS 15+
-- tvOS 15+
-- PatternSpace JSON protocol `1.3`
+- macOS 13+
+- iOS 16+
+- tvOS 16+
+- PatternSpace JSON protocol `1.4`
 
 ## Installation
 
@@ -40,9 +40,9 @@ import PackageDescription
 
 let package = Package(
     name: "MyTool",
-    platforms: [.macOS(.v12), .iOS(.v15), .tvOS(.v15)],
+    platforms: [.macOS(.v13), .iOS(.v16), .tvOS(.v16)],
     dependencies: [
-        .package(url: "https://github.com/caplaz/PatternSpaceSDK.git", from: "1.4.0")
+        .package(url: "https://github.com/caplaz/PatternSpaceSDK.git", from: "1.5.0")
     ],
     targets: [
         .executableTarget(
@@ -441,6 +441,13 @@ Output methods (check `capabilities.list` → `outputBlank` first):
 - `output.blank`
 - `output.resume`
 
+Calibration LUT methods (check `capabilities.list` → `features.calibrationLUTUpload` first):
+
+- `calibration.beginLUTUpload`
+- `calibration.uploadLUTChunk`
+- `calibration.commitLUTUpload`
+- `calibration.clearLUT`
+
 Notifications:
 
 - `connectionReady`
@@ -451,6 +458,31 @@ Notifications:
 See [Documentation](Documentation/Protocol.md) for the wire-format overview.
 
 The `sourceActive` field is a race-condition guard. In normal PatternSpace operation, changing away from the JSON source stops the server and closes the socket rather than keeping a client connected with `sourceActive: false`.
+
+## Unscaled output codes (SDK 1.5.0)
+
+By default a host scales patch values to the range of its output. To have `value × (2^bitDepth − 1)` used as the output code instead, ask per patch:
+
+```swift
+try await client.pattern.displayColor(white, bitDepth: .ten, rangeScaling: .unscaled)
+```
+
+On the wire this is `"rangeScaling": "none"`. The client sends it only to a host that advertises `features.rangeScalingControl` and checks that the reply confirms it. The protocol reference has the [exact rules](Documentation/Protocol.md#values-bit-depth-and-range-scaling).
+
+## Calibration LUT upload (SDK 1.5.0)
+
+A host that advertises `features.calibrationLUTUpload` accepts a calibration LUT: a cube of 17, 33 or 65 samples per edge, transferred as little-endian Float32 RGB in `.cube` order. The client helper does the encoding, hashing, chunking and pacing:
+
+```swift
+let status = try await client.calibration.uploadLUT(
+    size: 17,
+    rgb: samples,          // 3 · size³ values in .cube order
+    name: "calibration.cube",
+    apply: true
+)
+```
+
+See [Calibration LUT upload](Documentation/LUTUpload.md) for the message order, chunking and hashing rules, the failure reasons, and a worked example.
 
 ## Platform support
 
@@ -466,7 +498,7 @@ A host opts in with `supportsSignalSnapshot` / `supportsSignalProbe` and impleme
 
 When `features.signalProbe == true` and the snapshot provides authorization, an explicit sample uses `client.pattern.displayProbe(SignalProbeParams(patch: patch, expectedContextGuard: authorization.expectedContextGuard))`. The host must validate the authenticated connection and exact expected context atomically with its existing patch admission. The SDK shares ordinary patch validation but never substitutes an unguarded patch write. A success follows the existing admission contract; cancelling a submitted request cannot prevent a sample from appearing. The SDK adds no RPC timeout, automatic retry, or transport changes.
 
-See [Signal transparency](Documentation/SignalTransparency.md) for the schema, bounds, forward compatibility and host obligations. JSON protocol remains 1.3; the evidence schema is independently versioned.
+See [Signal transparency](Documentation/SignalTransparency.md) for the schema, bounds, forward compatibility and host obligations. The evidence schema is independently versioned and unchanged by the JSON protocol's move to 1.4.
 
 ## Development
 
