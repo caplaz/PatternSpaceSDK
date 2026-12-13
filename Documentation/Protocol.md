@@ -110,7 +110,7 @@ Both are absent from hosts that speak protocol `1.3` or earlier, so a client mus
 
 Applies to `pattern.displayColor`, `pattern.displayPatch` and `pattern.displayProbe`.
 
-Color channels are normalized `0.0...1.0`. To name an exact code `c` at depth `n`, send `c / (2ⁿ − 1)` with `"bitDepth": n`. Use the depth of the current output, reported by `device.info` as `bitDepth`: at another depth the host converts the value, and the code is not guaranteed.
+Color channels are normalized `0.0...1.0`. To name an exact code `c` at depth `n`, send `c / (2ⁿ − 1)` with `"bitDepth": n`. On DeckLink SDI, use the depth of the current output, reported by `device.info` as `bitDepth`: at another depth the host converts the value, and the code is not guaranteed. See [Which value to send](#which-value-to-send) for screen outputs.
 
 `rangeScaling` is optional and says what the host does with the values:
 
@@ -147,6 +147,22 @@ A request that carries `rangeScaling` is answered with `{"rangeScaling": …}`, 
 | --- | --- |
 | `badRangeScaling` | The value is neither `output` nor `none`. An explicit `null` counts as absent. |
 | `rangeScalingUnsupported` | `none` was sent to a host that cannot honour it. Nothing was displayed. |
+
+#### Which value to send
+
+A client does not need to know whether the host drives a screen or DeckLink SDI. `rangeScaling` says what the client's values mean, not what the host is connected to.
+
+| The client's values are | Send | Who chooses legal or full |
+| --- | --- | --- |
+| Final output codes, as from a calibration engine that applies its own range | `none` on every patch | The client. For 10-bit legal range send 64 and 940; for full range send 0 and 1023 (SDI clamps these to 4 and 1019). |
+| Full-range colours that the host should show correctly | Nothing, or `output` | The host, from its current output. |
+
+`none` sets the code values, not the range that the output tells the display to expect. The person must set PatternSpace and the display to the range the client's codes are in. What a client can check depends on the output:
+
+- **DeckLink SDI.** `device.info` reports the SDI format: `bitDepth` (10 or 12) and `outputRange` (`video`, meaning legal, or `full`). Send codes at that depth, and warn if the client's range does not match `outputRange`, because the display would read the levels wrongly.
+- **Screen output on macOS.** `device.info` reports fixed values (`bitDepth` 10, `outputRange` `full`) that do not describe the link to the display. Declare the depth of your own codes, and do not infer the signal range from these fields.
+
+On macOS, `device.status` omits `selectedDisplayId` while DeckLink SDI is selected (app version 2.6.0 and later). Only DeckLink SDI output is code-exact, apart from the clamp to reserved codes and a YCbCr conversion; on a screen output `none` cannot promise which codes reach the cable.
 
 ### `pattern.displayColor`
 
