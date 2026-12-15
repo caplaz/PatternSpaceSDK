@@ -102,22 +102,29 @@ public enum WebSocketFrameCodec {
         let first = buffer[base]
         let second = buffer[base + 1]
         let fin = (first & 0x80) != 0
-        guard let opcode = WebSocketFrame.Opcode(rawValue: first & 0x0f) else {
+        guard first & 0x70 == 0, let opcode = WebSocketFrame.Opcode(rawValue: first & 0x0f) else {
             return .protocolError
         }
 
         guard (second & 0x80) != 0 else { return .protocolError }
 
         var payloadLength = Int(second & 0x7f)
+        if opcode.rawValue >= 0x8 {
+            guard fin, payloadLength <= 125 else { return .protocolError }
+            if opcode == .close && payloadLength == 1 { return .protocolError }
+        }
         var cursor = 2 // bytes consumed so far, relative to base
 
         if payloadLength == 126 {
             guard available >= cursor + 2 else { return .incomplete }
             payloadLength = Int(buffer[base + cursor]) << 8 | Int(buffer[base + cursor + 1])
+            guard payloadLength >= 126 else { return .protocolError }
             cursor += 2
         } else if payloadLength == 127 {
             guard available >= cursor + 8 else { return .incomplete }
+            guard buffer[base + cursor] & 0x80 == 0 else { return .protocolError }
             payloadLength = (0..<8).reduce(0) { ($0 << 8) | Int(buffer[base + cursor + $1]) }
+            guard payloadLength > 0xffff else { return .protocolError }
             cursor += 8
         }
 

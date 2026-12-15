@@ -89,7 +89,7 @@ final class JSONRPCSession: @unchecked Sendable {
         let id = UUID().uuidString
         let request = OutgoingRequest(id: id, method: method, params: params)
         // "/" is left unescaped: base64 LUT chunks can be mostly slashes, and "\/" would push
-        // a chunk past the server's frame limit.
+        // a chunk past the server's message limit.
         let encoder = JSONEncoder()
         encoder.outputFormatting = .withoutEscapingSlashes
         let data = try encoder.encode(request)

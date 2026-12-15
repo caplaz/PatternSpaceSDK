@@ -30,6 +30,7 @@ final class ClientConnection: @unchecked Sendable {
     private var upgraded = false
     private var headerBuffer = Data()
     private var frameBuffer = Data()
+    private var assembler = WebSocketMessageAssembler()
     private var requestCount = 0
     private var windowStart = Date()
     /// Set once a final message is queued; later input is ignored.
@@ -98,18 +99,22 @@ final class ClientConnection: @unchecked Sendable {
                 self.upgraded ? self.handleFrames(data) : self.handleUpgrade(data)
             }
 
-            self.receive()
+            if !self.closing { self.receive() }
         }
     }
 
     private func handleUpgrade(_ data: Data) {
         headerBuffer.append(data)
-        guard headerBuffer.count <= Self.maxHTTPHeaderBytes else {
+        let terminator = Data([13, 10, 13, 10])
+        // The same TCP read may also contain the first WebSocket fragments.
+        guard let headerEnd = headerBuffer.range(of: terminator) else {
+            if headerBuffer.count > Self.maxHTTPHeaderBytes { connection.cancel() }
+            return
+        }
+        guard headerEnd.upperBound <= Self.maxHTTPHeaderBytes else {
             connection.cancel()
             return
         }
-        let terminator = Data([13, 10, 13, 10])
-        guard let headerEnd = headerBuffer.range(of: terminator) else { return }
         let requestData = headerBuffer[..<headerEnd.upperBound]
         let remainder = Data(headerBuffer[headerEnd.upperBound...])
 
@@ -131,7 +136,7 @@ final class ClientConnection: @unchecked Sendable {
     private func handleFrames(_ data: Data) {
         frameBuffer.append(data)
 
-        while true {
+        while !closing {
             switch WebSocketFrameCodec.decode(from: frameBuffer) {
             case .frame(let frame, let consumed):
                 frameBuffer.removeFirst(consumed)
@@ -149,10 +154,10 @@ final class ClientConnection: @unchecked Sendable {
     }
 
     private func handle(_ frame: WebSocketFrame) {
-        switch frame.opcode {
-        case .text:
+        switch assembler.consume(frame) {
+        case .text(let payload):
             if isRateLimited() {
-                let response = buildRateLimitResponse(for: frame.payload)
+                let response = buildRateLimitResponse(for: payload)
                 send(WebSocketFrameCodec.encode(WebSocketFrame(opcode: .text, payload: response)))
                 return
             }
@@ -160,17 +165,16 @@ final class ClientConnection: @unchecked Sendable {
             // Bind the identity before spawning async work so in-flight requests
             // keep the original client ID even after this client is replaced.
             let context = OutputRequestContext(clientID: id)
-            let payload = frame.payload
             let dispatcher = dispatcher
             Task {
                 let response = await dispatcher.dispatch(payload, context: context)
                 send(WebSocketFrameCodec.encode(WebSocketFrame(opcode: .text, payload: response)))
             }
-        case .ping:
-            send(WebSocketFrameCodec.encode(WebSocketFrame(opcode: .pong, payload: frame.payload)))
-        case .close:
-            sendClose(code: 1000)
-        default:
+        case .pong(let payload):
+            send(WebSocketFrameCodec.encode(WebSocketFrame(opcode: .pong, payload: payload)))
+        case .close(let code):
+            sendClose(code: code)
+        case .wait:
             break
         }
     }
