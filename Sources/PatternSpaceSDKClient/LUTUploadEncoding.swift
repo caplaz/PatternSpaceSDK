@@ -46,7 +46,7 @@ public enum LUTUploadEncoding {
     /// Splits a payload into upload-sized chunks.
     ///
     /// Every chunk but the last is exactly ``CalibrationLUTLimits/chunkBytes``
-    /// long, which keeps each chunk's base64 form inside one WebSocket frame.
+    /// long, which keeps each chunk's base64 form within the WebSocket message limit.
     public static func chunks(_ payload: Data) -> [Data] {
         guard !payload.isEmpty else { return [] }
         let size = CalibrationLUTLimits.chunkBytes

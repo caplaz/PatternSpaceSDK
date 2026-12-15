@@ -471,6 +471,10 @@ On the wire this is `"rangeScaling": "none"`. The client sends it only to a host
 
 ## Calibration LUT upload (SDK 1.5.0)
 
+Hosts using SDK 1.5.1 accept fragmented WebSocket text messages, including
+clients that split requests at 32 KiB. Keep the 45,000-byte chunk size and
+send one request per message. See the [upload guide](Documentation/LUTUpload.md).
+
 A host that advertises `features.calibrationLUTUpload` accepts a calibration LUT: a cube of 17, 33 or 65 samples per edge, transferred as little-endian Float32 RGB in `.cube` order. The client helper does the encoding, hashing, chunking and pacing:
 
 ```swift

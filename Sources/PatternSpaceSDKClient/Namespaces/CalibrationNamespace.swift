@@ -53,7 +53,7 @@ public final class CalibrationNamespace: Sendable {
     /// Sends one chunk of an open upload (`calibration.uploadLUTChunk`).
     ///
     /// The chunk is checked before it is sent: it must be a non-empty run of
-    /// whole RGB samples that fits one WebSocket frame, and its index must
+    /// whole RGB samples within the protocol size limit, and its index must
     /// count up from zero.
     ///
     /// Returns the number of bytes the host has received so far.
@@ -76,10 +76,7 @@ public final class CalibrationNamespace: Sendable {
 
     /// Checks a chunk against the protocol's limits.
     ///
-    /// A chunk larger than `CalibrationLUTLimits.chunkBytes` would not fit one
-    /// frame once base64 and the JSON envelope are added, and the host drops a
-    /// fragmented message, so the client refuses it rather than losing the
-    /// connection.
+    /// The raw byte limit applies regardless of WebSocket fragmentation.
     static func validateChunk(index: Int, data: Data) throws {
         guard index >= 0 else {
             throw PatternSpaceClientError.invalidArgument("a chunk index must not be negative")

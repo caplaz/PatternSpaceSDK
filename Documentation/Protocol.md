@@ -686,7 +686,9 @@ A LUT is a cube of `size³` RGB samples, each sample three Float32 values (red, 
 
 ### Why the payload is chunked
 
-A WebSocket frame holds at most 65,536 bytes and the server drops fragmented messages, so every request must fit in one frame. A chunk carries exactly 45,000 raw bytes, the last one the remainder. The size is fixed in protocol `1.4`: `chunkBytes` in the `begin` result is always 45,000, a multiple of 12, so a chunk holds whole RGB samples. That is 60,000 base64 characters and still fits with the JSON envelope, **as long as `/` is sent as it is**. JSON allows writing it as `\/`, and some encoders do by default; base64 can be mostly `/` (samples just below 1.0 are), so escaping can push a chunk past the limit and the connection is dropped. The host accepts 60 requests per second, so a client paces the chunks rather than sending them back to back: a 65³ upload is 76 requests and takes about three seconds at the SDK client's default 20 ms interval.
+Send one JSON-RPC request per WebSocket text message. SDK 1.5.1 reassembles continuation frames before dispatch. The entire UTF-8 message, including the JSON envelope, must fit in 65,536 bytes. Hosts using SDK 1.5.0 require a single frame.
+
+A chunk carries exactly 45,000 raw bytes, the last one the remainder. The size is fixed in protocol `1.4`: `chunkBytes` in the `begin` result is always 45,000, a multiple of 12, so a chunk holds whole RGB samples. That is 60,000 base64 characters and still fits with the JSON envelope, **as long as `/` is sent as it is**. JSON allows writing it as `\/`, and some encoders do by default; base64 can be mostly `/` (samples just below 1.0 are), so escaping can push a chunk past the limit and the connection is dropped. The host accepts 60 requests per second, so a client paces the chunks rather than sending them back to back: a 65³ upload is 76 requests and takes about three seconds at the SDK client's default 20 ms interval.
 
 ### `calibration.beginLUTUpload`
 
@@ -860,8 +862,8 @@ Sent when display inventory, selected display, Peak White values, or output pres
 ## Limits
 
 - Maximum HTTP upgrade header size: 16 KiB
-- Maximum WebSocket payload size: 65,536 bytes
+- Maximum incoming WebSocket text message size including all fragments is 65,536 bytes
 - Client frames must be masked
-- Fragmented frames are not accepted in the initial implementation
+- A text frame can be followed by continuation frames. Each complete request counts once. Ping, pong and close frames can interrupt reassembly. The host closes the connection for invalid sequencing (1002), binary input (1003), invalid UTF-8 (1007) or an oversized message (1009).
 - Maximum 60 requests per second per connection; excess requests fail with `rateLimitExceeded` (`-32006`)
 - A calibration LUT chunk carries at most 45,000 raw bytes, which is 60,000 base64 characters

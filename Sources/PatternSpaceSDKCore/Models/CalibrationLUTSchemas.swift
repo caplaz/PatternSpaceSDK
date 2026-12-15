@@ -14,7 +14,7 @@ public enum CalibrationLUTLimits: Sendable {
     ///
     /// The value is a multiple of 12, so every chunk holds whole RGB samples.
     /// Base64 grows it by 4/3, which keeps a chunk inside the server's
-    /// 65,536-byte frame limit.
+    /// 65,536-byte message limit.
     public static let chunkBytes = 45_000
 
     /// Payload size in bytes for a cube of `size` samples per edge.

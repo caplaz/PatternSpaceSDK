@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- Reassemble fragmented WebSocket text requests before JSON-RPC dispatch, including ColourSpace LUT chunks split at 32 KiB. The 65,536-byte limit applies to the complete request. Protocol 1.4 and the 45,000-byte upload chunk size are unchanged.
+
 ## [1.5.0] - 2026-12-12
 
 ### Added

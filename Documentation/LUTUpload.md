@@ -98,10 +98,15 @@ client                                host
   whole RGB samples and the payload never has to be padded.
 - The bytes travel as **base64** in the `data` field: 60,000 characters for a
   full chunk. Base64 grows the payload by a third, which is why the chunk is
-  45,000 bytes and not 48,000 — a 65,536-byte frame has to hold the base64
-  text and the JSON envelope.
-- A chunk must fit in **one** WebSocket frame. The host drops fragmented
-  messages, so never split a request across frames.
+  45,000 bytes. The complete message, including the JSON envelope, must
+  fit in 65,536 UTF-8 bytes.
+- Send each upload request as **one WebSocket text message**. With SDK 1.5.1
+  on the host, a client library may split it at 32 KiB or another frame
+  boundary. The host reassembles the continuation frames and acknowledges
+  the chunk once. Keep the same chunk index and wait for that response.
+  Hosts using SDK 1.5.0 require one frame. If your library always fragments
+  large messages, update the host. Sending a shorter nonfinal chunk fails
+  with `badChunk`.
 - Send chunks **in order**, starting at index 0. The host checks the order.
 
 Send `/` in the base64 as it is. JSON allows writing it as `\/`, and some encoders
@@ -299,9 +304,8 @@ again, because the next host may be a different version.
 The client also refuses to send a chunk it knows the host cannot accept: a
 chunk that is empty, that does not hold whole RGB samples, that carries a
 negative index, or that is larger than 45,000 bytes is rejected with
-`PatternSpaceClientError.invalidArgument` before anything goes out. A chunk
-larger than the limit would not fit one WebSocket frame once base64 and the
-JSON envelope are added, and the host drops a fragmented message.
+`PatternSpaceClientError.invalidArgument` before anything goes out.
+Fragmentation leaves the protocol's raw chunk size unchanged.
 
 A host failure reaches the caller with its reason intact: the error is a
 `PSDispatchError` and its `reason` holds the `data.reason` from the wire

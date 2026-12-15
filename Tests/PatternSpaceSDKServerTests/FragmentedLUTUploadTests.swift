@@ -1,0 +1,148 @@
+import Foundation
+import Network
+import PatternSpaceSDKCore
+@testable import PatternSpaceSDKServer
+import Testing
+
+/// Exercise the actual frame boundary used by ColourSpace. A WebSocket client
+/// API would decide for itself where to split and when to send the ping.
+struct FragmentedLUTUploadTests {
+    @Test func colourSpaceChunkDispatchesOnceAfterContinuation() async throws {
+        let port: UInt16 = 18_817
+        let delegate = MockDelegate()
+        let server = PatternSpaceServer(token: "test-token", delegate: delegate) { authenticated in
+            ConnectionReadyParams(
+                protocolVersion: PatternSpaceProtocolMetadata.protocolVersion,
+                name: "LUT test", resolution: Resolution(width: 1920, height: 1080),
+                colorFormat: "RGB", bitDepth: 10, hdrMode: "SDR", refreshRate: 60,
+                outputRange: "full", currentPatternId: nil, sourceActive: true, authenticated: authenticated
+            )
+        }
+        let (ready, events) = AsyncStream<Bool>.makeStream()
+        server.onListenerEvent = { event in
+            if case .ready = event { events.yield(true) } else { events.yield(false) }
+        }
+        try server.start(port: port, deviceName: "PatternSpaceSDK fragmented upload")
+        defer { server.stop() }
+        let connection = NWConnection(
+            host: .ipv4(.loopback), port: try #require(NWEndpoint.Port(rawValue: port)), using: .tcp)
+        let timeout = Task {
+            try await Task.sleep(for: .seconds(5))
+            events.finish()
+            connection.cancel()
+        }
+        defer { timeout.cancel(); connection.cancel() }
+        var iterator = ready.makeAsyncIterator()
+        try #require(await iterator.next() == true)
+        connection.start(queue: .global())
+        let upgrade = "GET /patternspace HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n"
+            + "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+            + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n"
+            + "Authorization: Bearer test-token\r\n\r\n"
+        connection.send(content: Data(upgrade.utf8), completion: .idempotent)
+        var reader = Reader(connection: connection)
+        try await reader.readUpgrade()
+        let greeting = try await reader.frame(0x81)
+        try #require(try responseObject(from: greeting).object?["method"] == .string("connectionReady"))
+
+        // 3,750 RGB samples in the protocol's little-endian Float32 format.
+        let samples = (0..<11_250).map { (Float($0 % 256) / 255).bitPattern.littleEndian }
+        let raw = samples.withUnsafeBytes { Data($0) }
+        let message = request(method: "calibration.uploadLUTChunk",
+                              params: #"{"uploadId":"upload-1","index":0,"data":"\#(raw.base64EncodedString())"}"#)
+        let split = 32_768
+        let ping = Data("still here".utf8)
+        let first = masked(0x01, message.prefix(split)) + masked(0x89, ping)
+        connection.send(content: first, completion: .idempotent)
+        // Withhold FIN until the pong arrives. The first fragment cannot
+        // generate an RPC error, dispatch a chunk or block a control frame.
+        let pong = try await reader.frame(0x8a)
+        #expect(pong == ping)
+        #expect(delegate.chunkContexts.isEmpty)
+
+        connection.send(content: masked(0x80, message.dropFirst(split)), completion: .idempotent)
+        let reply = try await reader.frame(0x81)
+        let rpc = try responseObject(from: reply)
+        try #require(rpc.object?["error"] == nil, "\(String(decoding: reply, as: UTF8.self))")
+        #expect(rpc.object?["id"] == .string("1"))
+        #expect(rpc.object?["result"]?.object?["received"] == .int(45_000))
+        #expect(delegate.lutChunkIndexes == [0])
+        #expect(delegate.lutUploadBytes == raw)
+
+        // More than 60 frames still constitute a single additional request.
+        let second = request(method: "calibration.uploadLUTChunk",
+                             params: #"{"uploadId":"upload-1","index":1,"data":"\#(raw.base64EncodedString())"}"#)
+        var frames = Data()
+        for start in stride(from: 0, to: second.count, by: 900) {
+            let end = min(start + 900, second.count)
+            let opcode: UInt8 = start == 0 ? 0x01 : (end == second.count ? 0x80 : 0x00)
+            frames.append(masked(opcode, second[start..<end]))
+        }
+        connection.send(content: frames, completion: .idempotent)
+        let next = try await reader.frame(0x81)
+        #expect(try responseObject(from: next).object?["result"]?.object?["received"] == .int(90_000))
+        #expect(delegate.lutChunkIndexes == [0, 1])
+
+        // Two individually valid frames exceed the aggregate message bound.
+        let oversized = masked(0x01, Data(repeating: 32, count: 32_768))
+            + masked(0x80, Data(repeating: 32, count: 32_769))
+        connection.send(content: oversized, completion: .idempotent)
+        let close = try await reader.frame(0x88)
+        #expect(close == Data([0x03, 0xf1])) // 1009
+        #expect(delegate.lutChunkIndexes == [0, 1])
+    }
+
+    private func masked(_ first: UInt8, _ payload: Data) -> Data {
+        let key = (0..<4).map { _ in UInt8.random(in: .min ... .max) }
+        var frame = Data([first])
+        if payload.count < 126 {
+            frame.append(0x80 | UInt8(payload.count))
+        } else {
+            frame.append(contentsOf: [0xfe, UInt8(payload.count >> 8), UInt8(truncatingIfNeeded: payload.count)])
+        }
+        frame.append(contentsOf: key)
+        frame.append(contentsOf: payload.enumerated().map { $0.element ^ key[$0.offset % 4] })
+        return frame
+    }
+
+    /// Preserve any coalesced bytes following the HTTP header or a reply.
+    private struct Reader {
+        let connection: NWConnection
+        var buffer = Data()
+
+        mutating func readUpgrade() async throws {
+            let end = Data("\r\n\r\n".utf8)
+            while buffer.range(of: end) == nil { try await receive() }
+            let boundary = try #require(buffer.range(of: end))
+            try #require(buffer.starts(with: "HTTP/1.1 101".utf8))
+            buffer.removeSubrange(buffer.startIndex..<boundary.upperBound)
+        }
+
+        mutating func frame(_ expected: UInt8) async throws -> Data {
+            while buffer.count < 2 { try await receive() }
+            let first = buffer.removeFirst()
+            try #require(first == expected)
+            var count = Int(buffer.removeFirst())
+            try #require(count <= 126)
+            if count == 126 {
+                while buffer.count < 2 { try await receive() }
+                let high = Int(buffer.removeFirst())
+                count = high << 8 | Int(buffer.removeFirst())
+            }
+            while buffer.count < count { try await receive() }
+            defer { buffer.removeFirst(count) }
+            return Data(buffer.prefix(count))
+        }
+
+        mutating func receive() async throws {
+            let chunk: Data? = await withCheckedContinuation { continuation in
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { data, _, _, _ in
+                    continuation.resume(returning: data)
+                }
+            }
+            let bytes = try #require(chunk)
+            try #require(!bytes.isEmpty && buffer.count + bytes.count <= 16_384)
+            buffer.append(bytes)
+        }
+    }
+}
