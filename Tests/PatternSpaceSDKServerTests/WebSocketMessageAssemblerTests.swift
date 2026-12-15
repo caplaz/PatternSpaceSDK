@@ -26,6 +26,11 @@ import Testing
         #expect(b.consume(.init(opcode: .continuation, payload: Data([97]))) == .close(1009))
     }
 
+    @Test func standaloneBinaryIsUnsupported() {
+        var stream = WebSocketMessageAssembler()
+        #expect(stream.consume(.init(opcode: .binary, payload: Data([42]))) == .close(1003))
+    }
+
     @Test func invalidSequenceAndClose() {
         var stream = WebSocketMessageAssembler()
         #expect(stream.consume(.init(opcode: .continuation, payload: Data())) == .close(1002))
