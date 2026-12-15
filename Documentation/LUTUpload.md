@@ -97,22 +97,24 @@ client                                host
 
 ## Chunking
 
-- A chunk carries **exactly 45,000 raw bytes**, except the last chunk, which
-  carries the remainder. The size is fixed in protocol `1.4`; `chunkBytes` in
-  an uncached `begin` result is 45,000. 45,000 is a multiple of 12, so every chunk holds
-  whole RGB samples and the payload never has to be padded.
-- The bytes travel as **base64** in the `data` field: 60,000 characters for a
-  full chunk. Base64 grows the payload by a third, which is why the chunk is
-  45,000 bytes. The complete message, including the JSON envelope, must
-  fit in 65,536 UTF-8 bytes.
-- Send each upload request as **one WebSocket text message**. With SDK 1.5.1
-  on the host, a client library may split it at 32 KiB or another frame
-  boundary. The host reassembles the continuation frames and acknowledges
-  the chunk once. Keep the same chunk index and wait for that response.
-  Hosts using SDK 1.5.0 require one frame. If your library always fragments
-  large messages, update the host. Sending a shorter nonfinal chunk fails
-  with `badChunk`.
-- Send chunks **in order**, starting at index 0. The host checks the order.
+### LUT chunks
+
+For an uncached upload, protocol `1.4` sets `chunkBytes` to **45,000 raw bytes**
+(3,750 RGB samples). Send one `calibration.uploadLUTChunk` request per chunk,
+starting at index 0. Only the last chunk can be shorter. Sending fewer than
+45,000 raw bytes in an earlier request returns `badChunk`.
+
+### WebSocket frames
+
+Send each request as **one WebSocket text message**. A full chunk encodes
+to 60,000 base64 characters. The complete message, including the JSON
+envelope, must fit in 65,536 UTF-8 bytes.
+
+On a host using SDK 1.5.1, a WebSocket library may split that message at
+32 KiB or another frame boundary. Keep one request ID and one chunk index
+across all frames. Wait for one reply after the last fragment before
+sending the next chunk. SDK 1.5.0 hosts require one frame per request.
+If your library always fragments large messages, update the host.
 
 Send `/` in the base64 as it is. JSON allows writing it as `\/`, and some encoders
 do that by default (Swift's `JSONEncoder` does unless you set

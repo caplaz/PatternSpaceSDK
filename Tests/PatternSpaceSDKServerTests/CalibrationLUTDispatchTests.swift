@@ -70,6 +70,21 @@ final class UnimplementedProtocol14Host: PatternSpaceServerDelegate, @unchecked 
         }
     }
 
+    @Test func cachedBeginOmitsUploadSessionFields() async throws {
+        let mock = MockDelegate()
+        mock.lutCachedHashes.insert(validHash)
+        let dispatcher = JSONRPCDispatcher(delegate: mock)
+        let response = await dispatcher.dispatch(request(
+            method: "calibration.beginLUTUpload",
+            params: #"{"size":17,"sha256":"\#(validHash)"}"#
+        ), context: testContext)
+        let result = try #require(try responseObject(from: response).object?["result"]?.object)
+        #expect(result["cached"] == .bool(true))
+        for key in ["uploadId", "chunkCount", "chunkBytes"] {
+            #expect(result[key] == nil, "Cached response must omit \(key)")
+        }
+    }
+
     // MARK: - Size validation
 
     @Test func beginRejectsBadSize() async throws {

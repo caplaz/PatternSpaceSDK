@@ -716,11 +716,12 @@ Opens an upload session for one payload.
 | `size` | integer | Cube size: 17, 33 or 65. |
 | `sha256` | string | Lowercase hex SHA-256 of the payload bytes. |
 | `cached` | boolean | The host already holds this payload; the client may skip straight to `calibration.commitLUTUpload`. |
-| `uploadId` | string or null | Host-minted session identifier. Omitted when cached. |
-| `chunkCount` | integer or null | Chunks the host expects. Omitted when cached. |
-| `chunkBytes` | integer or null | Raw bytes per chunk the host expects. Omitted when cached. |
+| `uploadId` | string (optional) | Host-minted session identifier. Omitted when cached. |
+| `chunkCount` | integer (optional) | Chunks the host expects. Omitted when cached. |
+| `chunkBytes` | integer (optional) | Raw bytes per chunk the host expects. Omitted when cached. |
 
-The hash addresses the payload, so the host can recognise a LUT it already holds and skip the transfer.
+For a cache hit, the result is `{"cached":true}`. Skip the chunks and call
+`calibration.commitLUTUpload` with the same `sha256` and no `uploadId`.
 
 ### `calibration.uploadLUTChunk`
 
@@ -861,9 +862,10 @@ Sent when display inventory, selected display, Peak White values, or output pres
 
 ## Limits
 
-- Maximum HTTP upgrade header size: 16 KiB
-- Maximum incoming WebSocket text message size including all fragments is 65,536 bytes
+- The 16 KiB HTTP upgrade limit includes the terminating blank line. The limit excludes WebSocket data received in the same read.
+- An incoming WebSocket text message can contain up to 65,536 UTF-8 bytes across all fragments.
 - Client frames must be masked
-- A nonfinal text frame starts a fragmented request. Send continuation frames until the final frame sets FIN. Each complete request counts once. Ping, pong and close frames can interrupt reassembly. The host closes the connection for invalid sequencing (1002), binary input (1003), invalid UTF-8 (1007) or an oversized message (1009).
+- A nonfinal text frame starts a fragmented request. Send continuation frames until the final frame sets FIN. Each complete request counts once. Ping and pong frames can interleave with fragments. A close frame ends the connection and discards the unfinished request.
+- The host closes the connection for invalid sequencing (1002), unsupported binary messages (1003), invalid UTF-8 (1007) or an oversized message (1009).
 - Maximum 60 requests per second per connection; excess requests fail with `rateLimitExceeded` (`-32006`)
 - A calibration LUT chunk carries at most 45,000 raw bytes, which is 60,000 base64 characters

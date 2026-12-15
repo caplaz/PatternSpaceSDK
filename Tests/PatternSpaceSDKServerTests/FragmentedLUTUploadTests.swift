@@ -7,8 +7,9 @@ import Testing
 /// Exercise the actual frame boundary used by ColourSpace. A WebSocket client
 /// API would decide for itself where to split and when to send the ping.
 struct FragmentedLUTUploadTests {
-    @Test func colourSpaceChunkDispatchesOnceAfterContinuation() async throws {
-        let port: UInt16 = 18_817
+    private func withConnection(
+        port: UInt16, body: (NWConnection, MockDelegate, Data) async throws -> Void
+    ) async throws {
         let delegate = MockDelegate()
         let server = PatternSpaceServer(token: "test-token", delegate: delegate) { authenticated in
             ConnectionReadyParams(
@@ -39,12 +40,76 @@ struct FragmentedLUTUploadTests {
             + "Upgrade: websocket\r\nConnection: Upgrade\r\n"
             + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n"
             + "Authorization: Bearer test-token\r\n\r\n"
-        connection.send(content: Data(upgrade.utf8), completion: .idempotent)
-        var reader = Reader(connection: connection)
-        try await reader.readUpgrade()
-        let greeting = try await reader.frame(0x81)
-        try #require(try responseObject(from: greeting).object?["method"] == .string("connectionReady"))
+        try await body(connection, delegate, Data(upgrade.utf8))
+    }
 
+    private func paddedHeader(_ upgrade: Data, size: Int) -> Data {
+        var header = Data(upgrade.dropLast(2))
+        header.append(Data("X-Padding: ".utf8))
+        header.append(Data(repeating: 97, count: size - header.count - 4))
+        header.append(Data("\r\n\r\n".utf8))
+        return header
+    }
+
+    @Test func headerLimitExcludesFirstFragment() async throws {
+        try await withConnection(port: 18_818) { connection, _, upgrade in
+            // One write encourages coalescing. TCP can still split it anywhere.
+            let header = paddedHeader(upgrade, size: 16_384)
+            let requestData = request(method: "device.status")
+            let first = masked(0x01, requestData.prefix(12))
+            connection.send(content: header + first, completion: .idempotent)
+            var reader = Reader(connection: connection)
+            try await reader.readUpgrade()
+            connection.send(content: masked(0x80, requestData.dropFirst(12)), completion: .idempotent)
+            let response = try await reader.frame(0x81)
+            let rpc = try responseObject(from: response)
+            #expect(rpc.object?["id"] == .string("1"))
+            #expect(rpc.object?["result"] != nil)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func oversizedHeaderClosesBeforeUpgrade(terminated: Bool) async throws {
+        try await withConnection(port: terminated ? 18_819 : 18_820) { connection, _, upgrade in
+            let header = paddedHeader(upgrade, size: 16_385)
+            let input = terminated ? header : Data(header.dropLast(4)) + Data("aaaa".utf8)
+            connection.send(content: input, completion: .idempotent)
+            let closed = await withCheckedContinuation { continuation in
+                connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { data, _, eof, error in
+                    // A local watchdog cancellation must never count as a remote close.
+                    let reset = error == .posix(.ECONNRESET)
+                    continuation.resume(returning: data?.isEmpty != false && (reset || (eof && error == nil)))
+                }
+            }
+            #expect(closed)
+        }
+    }
+
+    @Test(arguments: [1003, 1007])
+    func invalidMessageReturnsCloseCode(code: Int) async throws {
+        try await withConnection(port: code == 1003 ? 18_821 : 18_822) { connection, _, upgrade in
+            connection.send(content: upgrade, completion: .idempotent)
+            var reader = Reader(connection: connection)
+            try await reader.readUpgrade()
+            let input = code == 1003
+                ? masked(0x82, Data([42]))
+                : masked(0x01, Data([0xc3])) + masked(0x80, Data([0x20]))
+            connection.send(content: input, completion: .idempotent)
+            let close = try await reader.frame(0x88)
+            #expect(close == Data([UInt8(code >> 8), UInt8(code & 255)]))
+        }
+    }
+
+    @Test func colourSpaceChunkDispatchesOnceAfterContinuation() async throws {
+        try await withConnection(port: 18_817) { connection, delegate, upgrade in
+            connection.send(content: upgrade, completion: .idempotent)
+            var reader = Reader(connection: connection)
+            try await reader.readUpgrade()
+            try await verifyChunks(connection, delegate, &reader)
+        }
+    }
+
+    private func verifyChunks(_ connection: NWConnection, _ delegate: MockDelegate, _ reader: inout Reader) async throws {
         // 3,750 RGB samples in the protocol's little-endian Float32 format.
         let samples = (0..<11_250).map { (Float($0 % 256) / 255).bitPattern.littleEndian }
         let raw = samples.withUnsafeBytes { Data($0) }
@@ -116,6 +181,8 @@ struct FragmentedLUTUploadTests {
             let boundary = try #require(buffer.range(of: end))
             try #require(buffer.starts(with: "HTTP/1.1 101".utf8))
             buffer.removeSubrange(buffer.startIndex..<boundary.upperBound)
+            let greeting = try await frame(0x81)
+            try #require(try responseObject(from: greeting).object?["method"] == .string("connectionReady"))
         }
 
         mutating func frame(_ expected: UInt8) async throws -> Data {
