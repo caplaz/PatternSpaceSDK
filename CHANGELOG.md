@@ -6,8 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-15
+
 ### Fixed
-- Reassemble fragmented WebSocket text requests before JSON-RPC dispatch, including ColourSpace LUT chunks split at 32 KiB. The 65,536-byte limit applies to the complete request. Protocol 1.4 and the 45,000-byte upload chunk size are unchanged.
+- The server reassembles fragmented WebSocket text messages before JSON-RPC dispatch. This supports clients such as ColourSpace that split a LUT request at 32 KiB. Ping and pong can interleave with fragments. Each complete request counts once toward the rate limit.
+- The HTTP upgrade header limit now excludes WebSocket data received in the same read.
+
+### Changed
+- The server enforces the 65,536-byte limit across the entire message and closes the connection on invalid framing, unsupported binary input or invalid UTF-8. See [protocol limits](Documentation/Protocol.md#limits) for close codes.
+- `PatternSpaceProtocolMetadata.sdkVersion` is now `1.5.1`. The fix requires a host update. Protocol 1.4 and the [45,000-byte LUT chunk size](Documentation/LUTUpload.md) are unchanged.
 
 ## [1.5.0] - 2026-12-12
 

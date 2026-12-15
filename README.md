@@ -42,7 +42,7 @@ let package = Package(
     name: "MyTool",
     platforms: [.macOS(.v13), .iOS(.v16), .tvOS(.v16)],
     dependencies: [
-        .package(url: "https://github.com/caplaz/PatternSpaceSDK.git", from: "1.5.0")
+        .package(url: "https://github.com/caplaz/PatternSpaceSDK.git", from: "1.5.1")
     ],
     targets: [
         .executableTarget(
@@ -469,11 +469,13 @@ try await client.pattern.displayColor(white, bitDepth: .ten, rangeScaling: .unsc
 
 On the wire this is `"rangeScaling": "none"`. The client sends it only to a host that advertises `features.rangeScalingControl` and checks that the reply confirms it. The protocol reference has the [exact rules](Documentation/Protocol.md#values-bit-depth-and-range-scaling).
 
-## Calibration LUT upload (SDK 1.5.0)
+## Calibration LUT upload
 
-Hosts using SDK 1.5.1 accept fragmented WebSocket text messages, including
-clients that split requests at 32 KiB. Keep the 45,000-byte chunk size and
-send one request per message. See the [upload guide](Documentation/LUTUpload.md).
+SDK 1.5.0 introduced LUT upload. SDK 1.5.1 adds server support for fragmented
+WebSocket text messages. If your client splits requests at 32 KiB, check the
+host’s `sdkVersion` in `capabilities.list`. Send each 45,000-byte chunk as
+one JSON-RPC request and send the remaining bytes in the last chunk.
+The complete UTF-8 request must fit in 65,536 bytes.
 
 A host that advertises `features.calibrationLUTUpload` accepts a calibration LUT: a cube of 17, 33 or 65 samples per edge, transferred as little-endian Float32 RGB in `.cube` order. The client helper does the encoding, hashing, chunking and pacing:
 

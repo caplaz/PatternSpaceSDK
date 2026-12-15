@@ -26,6 +26,11 @@ A host that does not implement the upload answers `methodNotFound`
 (`-32601`) to every `calibration.*` call. Check the flag once per connection
 and keep the answer; the flag does not change while the connection is open.
 
+If your client library fragments large requests, also check `result.sdkVersion`
+in the `capabilities.list` response. PatternSpace hosts using SDK 1.5.1 support
+fragmentation. SDK 1.5.0 hosts require a single frame. Both advertise protocol
+1.4 and can offer the same LUT upload feature.
+
 The upload methods are configuration, not output writes: they work while the
 JSON source is inactive. They are still bound to the authenticated connection,
 so a client that is evicted has to reconnect and start again. A host that
@@ -94,7 +99,7 @@ client                                host
 
 - A chunk carries **exactly 45,000 raw bytes**, except the last chunk, which
   carries the remainder. The size is fixed in protocol `1.4`; `chunkBytes` in
-  the `begin` result always says 45,000. 45,000 is a multiple of 12, so every chunk holds
+  an uncached `begin` result is 45,000. 45,000 is a multiple of 12, so every chunk holds
   whole RGB samples and the payload never has to be padded.
 - The bytes travel as **base64** in the `data` field: 60,000 characters for a
   full chunk. Base64 grows the payload by a third, which is why the chunk is
@@ -131,9 +136,8 @@ excess with `rateLimitExceeded` (`-32006`). A 65³ upload is 76 requests
 them — 20 ms is the SDK client's default and puts a full upload at about
 three seconds.
 
-Wait for each chunk's reply before sending the next one. That keeps the
-connection's request rate under the limit and lets the client stop
-immediately if a chunk fails.
+Wait for each chunk's reply and keep the pacing interval between requests.
+A fragmented request counts once. Stop immediately if a chunk fails.
 
 ## Failure reasons
 

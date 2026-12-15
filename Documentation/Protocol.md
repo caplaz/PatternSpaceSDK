@@ -64,8 +64,8 @@ Returns protocol, app, SDK, route, feature, platform, and auth metadata. Integra
   "id": 0,
   "result": {
     "protocolVersion": "1.4",
-    "app": { "name": "PatternSpace", "version": "1.3.0", "build": "1" },
-    "sdkVersion": "1.5.0",
+    "app": { "name": "PatternSpace", "version": "2.6.1", "build": "1" },
+    "sdkVersion": "1.5.1",
     "platform": "macOS",
     "authRequired": true,
     "namespaces": {
@@ -688,7 +688,7 @@ A LUT is a cube of `size³` RGB samples, each sample three Float32 values (red, 
 
 Send one JSON-RPC request per WebSocket text message. SDK 1.5.1 reassembles continuation frames before dispatch. The entire UTF-8 message, including the JSON envelope, must fit in 65,536 bytes. Hosts using SDK 1.5.0 require a single frame.
 
-A chunk carries exactly 45,000 raw bytes, the last one the remainder. The size is fixed in protocol `1.4`: `chunkBytes` in the `begin` result is always 45,000, a multiple of 12, so a chunk holds whole RGB samples. That is 60,000 base64 characters and still fits with the JSON envelope, **as long as `/` is sent as it is**. JSON allows writing it as `\/`, and some encoders do by default; base64 can be mostly `/` (samples just below 1.0 are), so escaping can push a chunk past the limit and the connection is dropped. The host accepts 60 requests per second, so a client paces the chunks rather than sending them back to back: a 65³ upload is 76 requests and takes about three seconds at the SDK client's default 20 ms interval.
+A chunk carries exactly 45,000 raw bytes, the last one the remainder. The size is fixed in protocol `1.4`: `chunkBytes` in an uncached `begin` result is 45,000, a multiple of 12, so a chunk holds whole RGB samples. That is 60,000 base64 characters and still fits with the JSON envelope, **as long as `/` is sent as it is**. JSON allows writing it as `\/`, and some encoders do by default; base64 can be mostly `/` (samples just below 1.0 are), so escaping can push a chunk past the limit and the connection is dropped. The host accepts 60 requests per second, so a client paces the chunks rather than sending them back to back: a 65³ upload is 76 requests and takes about three seconds at the SDK client's default 20 ms interval.
 
 ### `calibration.beginLUTUpload`
 
@@ -716,9 +716,9 @@ Opens an upload session for one payload.
 | `size` | integer | Cube size: 17, 33 or 65. |
 | `sha256` | string | Lowercase hex SHA-256 of the payload bytes. |
 | `cached` | boolean | The host already holds this payload; the client may skip straight to `calibration.commitLUTUpload`. |
-| `uploadId` | string or null | Host-minted session identifier; `null` when cached. |
-| `chunkCount` | integer or null | Chunks the host expects; `null` when cached. |
-| `chunkBytes` | integer or null | Raw bytes per chunk the host expects; `null` when cached. |
+| `uploadId` | string or null | Host-minted session identifier. Omitted when cached. |
+| `chunkCount` | integer or null | Chunks the host expects. Omitted when cached. |
+| `chunkBytes` | integer or null | Raw bytes per chunk the host expects. Omitted when cached. |
 
 The hash addresses the payload, so the host can recognise a LUT it already holds and skip the transfer.
 
@@ -864,6 +864,6 @@ Sent when display inventory, selected display, Peak White values, or output pres
 - Maximum HTTP upgrade header size: 16 KiB
 - Maximum incoming WebSocket text message size including all fragments is 65,536 bytes
 - Client frames must be masked
-- A text frame can be followed by continuation frames. Each complete request counts once. Ping, pong and close frames can interrupt reassembly. The host closes the connection for invalid sequencing (1002), binary input (1003), invalid UTF-8 (1007) or an oversized message (1009).
+- A nonfinal text frame starts a fragmented request. Send continuation frames until the final frame sets FIN. Each complete request counts once. Ping, pong and close frames can interrupt reassembly. The host closes the connection for invalid sequencing (1002), binary input (1003), invalid UTF-8 (1007) or an oversized message (1009).
 - Maximum 60 requests per second per connection; excess requests fail with `rateLimitExceeded` (`-32006`)
 - A calibration LUT chunk carries at most 45,000 raw bytes, which is 60,000 base64 characters
