@@ -399,9 +399,13 @@ public final class PatternSpaceServer: @unchecked Sendable {
     }
 
     private func serviceTXTRecord() -> [String: String] {
-        [
-            "protocolVersion": PatternSpaceProtocolMetadata.protocolVersion,
-            "authRequired": token == nil ? "false" : "true"
+        let health = upgradeHandler.health
+        return [
+            "protocolVersion": health.protocolVersion,
+            "authRequired": String(health.authRequired),
+            "discoveryVersion": String(health.discoveryVersion),
+            "instanceID": health.instanceID.uuidString,
+            "platform": health.platform
         ]
     }
 

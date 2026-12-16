@@ -4,7 +4,7 @@ import PatternSpaceSDKCore
 
 @Suite struct SignalSnapshotSchemasTests {
     @Test func minorSDKReleaseRetainsProtocolVersion() {
-        #expect(PatternSpaceProtocolMetadata.sdkVersion == "1.5.1")
+        #expect(PatternSpaceProtocolMetadata.sdkVersion == "1.6.0")
         #expect(PatternSpaceProtocolMetadata.protocolVersion == "1.4")
     }
 
