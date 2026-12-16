@@ -115,10 +115,14 @@ final class ClientConnection: @unchecked Sendable {
             connection.cancel()
             return
         }
-        let requestData = headerBuffer[..<headerEnd.upperBound]
+        let requestData = Data(headerBuffer[..<headerEnd.upperBound])
+        if let response = upgradeHandler.healthResponse(requestData: requestData) {
+            sendAndClose(response)
+            return
+        }
         let remainder = Data(headerBuffer[headerEnd.upperBound...])
 
-        switch upgradeHandler.handle(requestData: Data(requestData)) {
+        switch upgradeHandler.handle(requestData: requestData) {
         case .accept(let response):
             upgraded = true
             send(response)

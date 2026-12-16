@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import PatternSpaceSDKCore
 
 /// Result of a WebSocket upgrade attempt.
 public enum UpgradeResult: Sendable {
@@ -13,6 +14,7 @@ public enum UpgradeResult: Sendable {
 /// Validates WebSocket upgrade requests for the PatternSpace endpoint.
 public struct WebSocketUpgradeHandler: Sendable {
     private let token: String?
+    let health: PatternSpaceHealth
 
     /// Creates an upgrade handler.
     ///
@@ -20,6 +22,27 @@ public struct WebSocketUpgradeHandler: Sendable {
     ///   header.
     public init(token: String?) {
         self.token = token
+        self.health = PatternSpaceHealth(authRequired: token != nil)
+    }
+
+    /// Discovery is an ordinary HTTP read. Upgrades on this path still require
+    /// the exact same authentication as upgrades on any other resource.
+    func healthResponse(requestData: Data) -> Data? {
+        let requestLine = "GET \(PatternSpaceHealth.path) HTTP/1.1"
+        guard requestData.starts(with: (requestLine + "\r\n").utf8),
+              let text = String(data: requestData, encoding: .utf8) else { return nil }
+        let headers = parseHeaders(text.components(separatedBy: "\r\n"))
+        guard headers["upgrade"] == nil,
+              headers["connection"]?.lowercased().contains("upgrade") != true,
+              let body = try? JSONEncoder().encode(health) else { return nil }
+        var response = httpResponse("200 OK", headers: [
+            "Content-Type": "application/json",
+            "Content-Length": String(body.count),
+            "Connection": "close",
+            "Cache-Control": "no-store"
+        ])
+        response.append(body)
+        return response
     }
 
     /// Validates an HTTP upgrade request and returns the response bytes.

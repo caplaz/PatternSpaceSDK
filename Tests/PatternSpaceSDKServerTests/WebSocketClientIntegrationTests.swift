@@ -86,6 +86,43 @@ import PatternSpaceSDKCore
         #expect(delegate.blankContexts.isEmpty)
     }
 
+    @Test(arguments: [true, false])
+    func healthCheckLeavesActiveControllerConnected(requiresCode: Bool) async throws {
+        let token = requiresCode ? "test-token" : nil
+        let port: UInt16 = requiresCode ? 18_803 : 28_803
+        let delegate = MockDelegate()
+        defer { withExtendedLifetime(delegate) {} }
+        let server = makeServer(delegate: delegate, token: token)
+        let recorder = LifecycleRecorder(server)
+        try server.start(port: port, deviceName: "PatternSpaceSDK discovery test")
+        defer { server.stop() }
+        let client = makeClient(port: port, token: token)
+        client.connect()
+        defer { client.disconnect() }
+        try await poll { recorder.events == ["connected:A"] }
+
+        let url = try #require(URL(string: "http://127.0.0.1:\(port)\(PatternSpaceHealth.path)"))
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
+        let (body, response) = try await URLSession.shared.data(for: request)
+        let http = try #require(response as? HTTPURLResponse)
+        #expect(http.statusCode == 200)
+        #expect(http.mimeType == "application/json")
+        #expect(http.expectedContentLength == Int64(body.count))
+        #expect(http.value(forHTTPHeaderField: "Connection") == "close")
+        let health = try JSONDecoder().decode(PatternSpaceHealth.self, from: body)
+        #expect(health == PatternSpaceHealth(authRequired: requiresCode))
+        let record = server.serviceTXTRecordForTest()
+        #expect(record["discoveryVersion"] == "1")
+        #expect(record["instanceID"] == health.instanceID.uuidString)
+        #expect(record["platform"] == health.platform)
+        #expect(record["protocolVersion"] == health.protocolVersion)
+        #expect(record["authRequired"] == String(requiresCode))
+        try await poll { server.openConnectionCountForTest() == 1 }
+        let status = try await statusWithinTwoSeconds(from: client)
+        #expect(status.sourceActive)
+        #expect(recorder.events == ["connected:A"])
+    }
+
     @Test func evictionAndShutdownNotifyEachClientExactlyOnceInOrder() async throws {
         let port: UInt16 = 18_790
         let server = makeServer(delegate: MockDelegate())
@@ -433,8 +470,8 @@ import PatternSpaceSDKCore
         }
     }
 
-    private func makeServer(delegate: MockDelegate) -> PatternSpaceServer {
-        PatternSpaceServer(token: "test-token", delegate: delegate) { authenticated in
+    private func makeServer(delegate: MockDelegate, token: String? = "test-token") -> PatternSpaceServer {
+        PatternSpaceServer(token: token, delegate: delegate) { authenticated in
             ConnectionReadyParams(
                 protocolVersion: PatternSpaceProtocolMetadata.protocolVersion,
                 name: "Test PatternSpace", resolution: Resolution(width: 1920, height: 1080),
@@ -445,7 +482,7 @@ import PatternSpaceSDKCore
         }
     }
 
-    private func makeClient(port: UInt16, token: String) -> PatternSpaceClient {
+    private func makeClient(port: UInt16, token: String?) -> PatternSpaceClient {
         let endpoint = NWEndpoint.hostPort(host: .ipv4(.loopback), port: NWEndpoint.Port(rawValue: port)!)
         return PatternSpaceClient(
             service: PatternSpaceService(name: "test", endpoint: endpoint, port: port),

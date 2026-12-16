@@ -19,6 +19,25 @@ _patternspace._tcp
 
 The server advertises `protocolVersion=1.4` and `authRequired=true|false` in the TXT record.
 
+## Verified discovery
+
+SDK 1.6 servers also advertise `discoveryVersion=1`, `instanceID` (a random UUID shared by listeners for the lifetime of the app process) and `platform`. Resolve the local Bonjour service and use the advertised port. Only probe services that opt in. Send an ordinary HTTP read without credentials or WebSocket headers.
+
+```http
+GET /patternspace/health HTTP/1.1
+Host: studio.local:7878
+Connection: close
+
+```
+
+The server sends HTTP 200 with `Content-Type: application/json`, a byte `Content-Length`, `Cache-Control: no-store` and `Connection: close`. Example payload
+
+```json
+{"service":"PatternSpace","discoveryVersion":1,"protocolVersion":"1.4","instanceID":"546ABE2D-DA13-4243-B900-62B13D9DF14F","platform":"macOS","authRequired":true}
+```
+
+Match the UUID across Bonjour, the resolved record and the response. Require a compatible protocol and the PatternSpace service marker. Use the connected IP address and resolved port for the selected host. This endpoint never registers a controller, changes output or displaces a session. Discovery is unauthenticated. A WebSocket upgrade on any path still follows the usual pairing rules.
+
 ## Authentication
 
 If the server is configured with a token, the HTTP upgrade request must include:

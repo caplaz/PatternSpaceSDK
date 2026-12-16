@@ -42,7 +42,7 @@ let package = Package(
     name: "MyTool",
     platforms: [.macOS(.v13), .iOS(.v16), .tvOS(.v16)],
     dependencies: [
-        .package(url: "https://github.com/caplaz/PatternSpaceSDK.git", from: "1.5.1")
+        .package(url: "https://github.com/caplaz/PatternSpaceSDK.git", from: "1.6.0")
     ],
     targets: [
         .executableTarget(
@@ -62,6 +62,26 @@ let package = Package(
 | `PatternSpaceSDKCore` | Shared JSON-RPC envelopes, pattern models, device schemas, color types, and events. |
 | `PatternSpaceSDKClient` | Client-side discovery, connection, request/response handling, and typed namespaces. |
 | `PatternSpaceSDKServer` | Server-side listener, WebSocket upgrade and framing, request dispatch, validation, and event broadcast. |
+
+## Verified discovery (SDK 1.6)
+
+For a live device picker, consume snapshots while the picker is visible. Cancel the task when it closes.
+
+```swift
+import PatternSpaceSDKClient
+import PatternSpaceSDKCore
+
+for try await devices in PatternSpaceDiscovery().verifiedServices() {
+    for device in devices {
+        print(device.name, device.hostname, device.ipAddress, device.port,
+              device.health.platform, device.health.authRequired)
+    }
+}
+```
+
+Use the selected device’s `service` with `PatternSpaceClient`. Ask for a code if `health.authRequired` is true. The stream excludes servers in the current process, checks reachability again every 15 seconds after each pass, and throws `PatternSpaceDiscoveryError.localNetworkDenied` when access is denied. A matching response confirms protocol support. It does not establish trust in the device.
+
+Older servers remain available through manual connections and the existing `discover(timeout:)` advertisement search. See [verified discovery](Documentation/Protocol.md#verified-discovery) for the wire format.
 
 ## Quick Start: Client
 

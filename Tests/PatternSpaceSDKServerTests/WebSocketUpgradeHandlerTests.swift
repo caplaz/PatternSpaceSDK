@@ -26,6 +26,33 @@ Sec-WebSocket-Version: 13\r
 """
 
 @Suite struct WebSocketUpgradeHandlerTests {
+    @Test func healthOnlyAcceptsExactReadWithoutUpgrade() {
+        let handler = WebSocketUpgradeHandler(token: nil)
+        let request = "GET /patternspace/health HTTP/1.1\r\nHost: localhost\r\n\r\n"
+        #expect(handler.healthResponse(requestData: Data(request.utf8)) != nil)
+        #expect(!handler.health.authRequired)
+        for other in [
+            request.replacingOccurrences(of: "GET", with: "POST"),
+            request.replacingOccurrences(of: "health", with: "health?other=1"),
+            request.replacingOccurrences(of: "HTTP/1.1", with: "HTTP/1.0"),
+            request.replacingOccurrences(of: "Host: localhost", with: "UPGRADE: websocket"),
+            request.replacingOccurrences(of: "Host: localhost", with: "Connection: Upgrade")
+        ] {
+            #expect(handler.healthResponse(requestData: Data(other.utf8)) == nil)
+        }
+    }
+
+    @Test func upgradesOnHealthPathStillRequireAuthentication() {
+        let handler = WebSocketUpgradeHandler(token: "test-token")
+        let request = unauthRequest.replacingOccurrences(of: "/patternspace", with: "/patternspace/health")
+        #expect(handler.healthResponse(requestData: Data(request.utf8)) == nil)
+        guard case .reject(let data) = handler.handle(requestData: Data(request.utf8)) else {
+            Issue.record("Expected authentication rejection")
+            return
+        }
+        #expect(String(decoding: data, as: UTF8.self).hasPrefix("HTTP/1.1 401"))
+    }
+
     @Test func acceptsValidRequest() {
         let handler = WebSocketUpgradeHandler(token: "test-token")
         let result = handler.handle(requestData: Data(validRequest.utf8))

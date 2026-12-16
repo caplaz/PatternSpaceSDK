@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-16
+
+### Added
+- Live verified Bonjour discovery with hostname, connected IP address, resolved port, platform and pairing requirement. Process identity excludes local listeners and deduplicates interfaces.
+- Read-only HTTP health endpoint on the existing listener. Probes leave active controllers connected. The WebSocket protocol remains at 1.4.
+
 ## [1.5.1] - 2026-12-15
 
 ### Fixed
