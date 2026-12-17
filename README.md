@@ -1,6 +1,6 @@
 # PatternSpaceSDK
 
-WebSocket JSON-RPC SDK for PatternSpace integration.
+Swift SDK for [PatternSpace Link](Documentation/Protocol.md), the native JSON-RPC protocol over WebSocket.
 
 PatternSpaceSDK gives calibration tools and automation clients a typed Swift interface for discovering PatternSpace devices, connecting over WebSocket, displaying patterns, querying capabilities, inspecting richer device/display state, adjusting Peak White, discovering output color presets, blanking and resuming output, sending unscaled output codes, uploading calibration LUTs, and receiving live status events.
 
@@ -22,7 +22,7 @@ PatternSpaceSDK gives calibration tools and automation clients a typed Swift int
 - macOS 13+
 - iOS 16+
 - tvOS 16+
-- PatternSpace JSON protocol `1.4`
+- PatternSpace Link protocol `1.4`
 
 ## Installation
 
@@ -199,7 +199,7 @@ final class Delegate: PatternSpaceServerDelegate {
         DeviceStatus(
             currentPatternId: nil,
             sourceActive: true,
-            selectedSource: "PatternSpace JSON",
+            selectedSource: "json",
             selectedDisplayId: "main",
             displayProfileResolved: true,
             authRequired: true,
@@ -512,7 +512,7 @@ See [Calibration LUT upload](Documentation/LUTUpload.md) for the message order, 
 
 ## Platform support
 
-The SDK runs on macOS, iOS, and tvOS. The Apple TV build is a receiver: it runs the server side of the protocol, listens for PatternSpace JSON clients, ColourSpace, CalMAN and PGenerator, and shows the patches full screen.
+The SDK runs on macOS, iOS, and tvOS. The Apple TV build is a receiver: it runs the server side of the protocol, listens for PatternSpace Link, UPGCI, PGenerator and Light Illusion Network, and shows the patches full screen.
 
 A tvOS host reports its platform as `"tvOS"` in `capabilities.list` and `display.list`. `PlatformName` is a strict, closed enumeration, so a client built on SDK 1.2.0 or earlier fails to decode a tvOS host's response. Upgrade clients to SDK 1.3.0 before the tvOS app is released.
 

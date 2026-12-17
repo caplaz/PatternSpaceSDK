@@ -112,7 +112,7 @@ public struct DeviceStatus: Codable, Sendable, Equatable {
     /// PatternSpaceSDK version used by the host, if reported.
     public let sdkVersion: String?
 
-    /// PatternSpace JSON protocol version used by the host, if reported.
+    /// PatternSpace Link protocol version used by the host, if reported.
     public let protocolVersion: String?
 
     /// Host-global output color preset currently selected, if reported.
@@ -295,7 +295,7 @@ public struct DeviceSnapshot: Codable, Sendable, Equatable {
 
 /// Parameters sent with the initial `connectionReady` notification.
 public struct ConnectionReadyParams: Codable, Sendable {
-    /// PatternSpace JSON protocol version.
+    /// PatternSpace Link protocol version.
     public let protocolVersion: String
 
     /// User-visible device or display name.

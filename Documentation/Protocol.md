@@ -1,6 +1,10 @@
-# PatternSpace JSON Protocol
+# PatternSpace Link Protocol
 
-PatternSpaceSDK speaks a JSON-RPC 2.0 subset over WebSocket.
+PatternSpace Link is the native PatternSpace protocol. PatternSpaceSDK speaks a JSON-RPC 2.0 subset over WebSocket.
+
+Choose **PatternSpace Link** on the receiver. In ColourSpace, select **PatternSpace** in **Hardware Options**. The other receiver choices are **UPGCI** for compatible CalMAN editions, **PGenerator**, and **Light Illusion Network** for LightSpace and older ColourSpace versions.
+
+Earlier versions called the native connection **PatternSpace** or **PatternSpace JSON**. The receiver continues to report `json` as its selected source identifier. Discovery, pairing and wire messages are unchanged.
 
 ```text
 ws://<host>:7878/patternspace
