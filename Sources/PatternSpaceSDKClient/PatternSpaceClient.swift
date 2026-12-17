@@ -10,7 +10,7 @@ public struct PatternSpaceService: Sendable {
     /// Network endpoint used by the client transport.
     public let endpoint: NWEndpoint
 
-    /// TCP port used by the PatternSpace JSON protocol.
+    /// TCP port used by the PatternSpace Link protocol.
     public let port: UInt16
 
     /// Creates a discovered service descriptor.
@@ -45,7 +45,7 @@ public enum PatternSpaceClientError: Error, LocalizedError, Equatable, Sendable 
     }
 }
 
-/// High-level client for the PatternSpace JSON protocol.
+/// High-level client for the PatternSpace Link protocol.
 ///
 /// Use `PatternSpaceDiscovery` to locate a running app, create a client with
 /// the discovered service, then call methods on the `pattern` and `device`
