@@ -2,7 +2,9 @@ package com.patternspace.sdk.server
 
 import com.patternspace.sdk.client.LUTUploadEncoding
 import com.patternspace.sdk.client.PatternSpaceClient
+import com.patternspace.sdk.client.PatternSpaceClientError
 import com.patternspace.sdk.client.PatternSpaceService
+import com.patternspace.sdk.core.events.PatternSpaceEvent
 import com.patternspace.sdk.core.json.JSONValue
 import com.patternspace.sdk.core.json.PSDispatchError
 import com.patternspace.sdk.core.json.PSErrorCode
@@ -14,6 +16,8 @@ import com.patternspace.sdk.core.models.PatternSpaceHealth
 import com.patternspace.sdk.core.models.PlatformName
 import com.patternspace.sdk.core.models.RangeScaling
 import com.patternspace.sdk.core.models.SignalProbeParams
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
@@ -76,8 +80,13 @@ class WebSocketClientIntegrationTest {
     }
 
     @Test fun unauthenticatedClientNeverReachesOutputDelegate() = serve(live()) { live ->
-        val error = assertThrows(Exception::class.java) { live.withClient("wrong-token") { it.output.blank() } }
-        assertEquals("The host refused the connection (HTTP 401)", error.message)
+        live.withClient("wrong-token") { client ->
+            val refused = client.events.filterIsInstance<PatternSpaceEvent.ConnectionFailed>().first().error
+            assertEquals(PatternSpaceClientError.ConnectionRefused(401), refused)
+            // The refusal can come before or after a call is waiting, so only the kind of error is certain.
+            val error = runCatching { client.output.blank() }.exceptionOrNull()
+            assertTrue("$error", error is PatternSpaceClientError)
+        }
         assertEquals(emptyList<OutputRequestContext>(), live.delegate.contexts("blank"))
     }
 
