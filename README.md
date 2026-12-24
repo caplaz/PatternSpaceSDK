@@ -1,6 +1,8 @@
 # PatternSpaceSDK
 
-Swift SDK for [PatternSpace Link](Documentation/Protocol.md), the native JSON-RPC protocol over WebSocket.
+Swift and Kotlin SDK for [PatternSpace Link](Documentation/Protocol.md), the native JSON-RPC protocol over WebSocket.
+
+This page describes the Swift SDK. For Kotlin, see [Kotlin preview](#kotlin-preview).
 
 PatternSpaceSDK gives calibration tools and automation clients a typed Swift interface for discovering PatternSpace devices, connecting over WebSocket, displaying patterns, querying capabilities, inspecting richer device/display state, adjusting Peak White, discovering output color presets, blanking and resuming output, sending unscaled output codes, uploading calibration LUTs, and receiving live status events.
 
@@ -526,14 +528,55 @@ When `features.signalProbe == true` and the snapshot provides authorization, an 
 
 See [Signal transparency](Documentation/SignalTransparency.md) for the schema, bounds, forward compatibility and host obligations. The evidence schema is independently versioned and unchanged by the JSON protocol's move to 1.4.
 
+## Kotlin preview
+
+`kotlin/` contains an early Kotlin SDK for JVM and Android hosts. It is behind the Swift SDK:
+
+- It speaks protocol `1.1` and reports SDK `0.4.1`.
+- It has a server but no client.
+- It does not reassemble WebSocket messages that a client splits into fragments, as some calibration software does for LUT uploads.
+- Its API will change before the first stable release.
+
+| Package | Purpose |
+| --- | --- |
+| `com.caplaz.patternspace:sdk-core` | Models, JSON-RPC envelopes and events |
+| `com.caplaz.patternspace:sdk-server` | WebSocket server; includes `sdk-core` |
+
+Releases are published to GitHub Packages. GitHub asks for a token even to download a public package: create a [classic personal access token](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry) with the `read:packages` scope and keep it in `~/.gradle/gradle.properties`, never in your project.
+
+```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
+        maven {
+            url = uri("https://maven.pkg.github.com/caplaz/PatternSpaceSDK")
+            credentials {
+                username = providers.gradleProperty("gpr.user").get()
+                password = providers.gradleProperty("gpr.key").get()
+            }
+            content { includeGroup("com.caplaz.patternspace") }
+        }
+    }
+}
+
+// build.gradle.kts
+dependencies {
+    implementation("com.caplaz.patternspace:sdk-server:<version>")
+}
+```
+
+You can also build from source with `includeBuild("<checkout>/kotlin")`. [Main.kt](Tools/kotlin-consumer/src/main/kotlin/Main.kt) shows a complete host. The modules emit Java 17 bytecode.
+
 ## Development
 
 ```bash
 swift test
 swift build
+cd kotlin && ./gradlew build   # needs JDK 21
 ```
 
-The package intentionally avoids third-party dependencies so it can be embedded in calibration tools and app targets with minimal supply-chain surface.
+Swift code is in `swift/` and Kotlin code in `kotlin/`. The Swift package intentionally avoids third-party dependencies so it can be embedded in calibration tools and app targets with minimal supply-chain surface.
 
 ## Versioning
 

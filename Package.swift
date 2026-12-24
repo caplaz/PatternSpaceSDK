@@ -10,11 +10,11 @@ let package = Package(
         .library(name: "PatternSpaceSDKServer", targets: ["PatternSpaceSDKServer"]),
     ],
     targets: [
-        .target(name: "PatternSpaceSDKCore"),
-        .target(name: "PatternSpaceSDKClient", dependencies: ["PatternSpaceSDKCore"]),
-        .target(name: "PatternSpaceSDKServer", dependencies: ["PatternSpaceSDKCore"]),
-        .testTarget(name: "PatternSpaceSDKCoreTests",   dependencies: ["PatternSpaceSDKCore"],   path: "Tests/PatternSpaceSDKCoreTests"),
-        .testTarget(name: "PatternSpaceSDKServerTests", dependencies: ["PatternSpaceSDKServer", "PatternSpaceSDKClient"], path: "Tests/PatternSpaceSDKServerTests"),
-        .testTarget(name: "PatternSpaceSDKClientTests", dependencies: ["PatternSpaceSDKClient"], path: "Tests/PatternSpaceSDKClientTests"),
+        .target(name: "PatternSpaceSDKCore", path: "swift/Sources/PatternSpaceSDKCore"),
+        .target(name: "PatternSpaceSDKClient", dependencies: ["PatternSpaceSDKCore"], path: "swift/Sources/PatternSpaceSDKClient"),
+        .target(name: "PatternSpaceSDKServer", dependencies: ["PatternSpaceSDKCore"], path: "swift/Sources/PatternSpaceSDKServer"),
+        .testTarget(name: "PatternSpaceSDKCoreTests",   dependencies: ["PatternSpaceSDKCore"],   path: "swift/Tests/PatternSpaceSDKCoreTests"),
+        .testTarget(name: "PatternSpaceSDKServerTests", dependencies: ["PatternSpaceSDKServer", "PatternSpaceSDKClient"], path: "swift/Tests/PatternSpaceSDKServerTests"),
+        .testTarget(name: "PatternSpaceSDKClientTests", dependencies: ["PatternSpaceSDKClient"], path: "swift/Tests/PatternSpaceSDKClientTests"),
     ]
 )

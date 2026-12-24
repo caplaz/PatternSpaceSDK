@@ -1,0 +1,106 @@
+name: Publish release
+
+# One version covers Swift and Kotlin. Swift Package Manager installs the Git tag, so the tag is
+# created last: a version is never visible to Swift users while its Kotlin packages are missing.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, for example 2.0.0-alpha.1 or 2.0.0
+        required: true
+      rehearse_failure:
+        description: Stop after the first package, to practise recovery (pre-releases only)
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+  REHEARSE: ${{ inputs.rehearse_failure }}
+  GH_TOKEN: ${{ github.token }}
+  GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  publish:
+    # Building, testing and publishing share one job, so the tested files are the published files.
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: write # reserves the version
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Check the version
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "Releases are made from main."; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]] || { echo "Not a valid version."; exit 1; }
+          if [[ "$VERSION" != *-* ]]; then
+            [ "$REHEARSE" = false ] || { echo "Rehearse with a pre-release."; exit 1; }
+            grep -qF "sdkVersion = \"$VERSION\"" swift/Sources/PatternSpaceSDKCore/Models/ProtocolMetadata.swift
+            grep -rqF "sdkVersion: String = \"$VERSION\"" kotlin/sdk-core/src/main
+          fi
+          for tag in "$VERSION" "reserved/$VERSION"; do
+            if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+              echo "$VERSION was already used. Choose the next number."; exit 1
+            fi
+          done
+          Tools/kotlin-registry.sh absent "$VERSION"
+
+      - name: Test Swift
+        run: swift test
+
+      - name: Test and build Kotlin
+        working-directory: kotlin
+        run: |
+          ./gradlew build -PsdkVersion="$VERSION"
+          mkdir -p "$RUNNER_TEMP/jars"
+          for module in sdk-core sdk-server; do
+            cp "$module/build/libs/$module-$VERSION.jar" "$RUNNER_TEMP/jars/$module.jar"
+          done
+
+      # From here on the number is used up, even if publishing fails and the packages are deleted.
+      - name: Reserve the version
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/reserved/$VERSION" -f sha="$GITHUB_SHA"
+
+      - name: Publish sdk-core
+        working-directory: kotlin
+        run: ./gradlew :sdk-core:publish -PsdkVersion="$VERSION"
+
+      - name: Rehearse a failure
+        if: ${{ inputs.rehearse_failure }}
+        run: exit 1
+
+      - name: Publish sdk-server
+        working-directory: kotlin
+        run: ./gradlew :sdk-server:publish -PsdkVersion="$VERSION"
+
+      - name: Check the published packages
+        run: |
+          Tools/kotlin-registry.sh verify "$VERSION" "$RUNNER_TEMP/jars"
+          GRADLE_USER_HOME="$RUNNER_TEMP/empty-gradle-home" \
+            kotlin/gradlew -p Tools/kotlin-consumer run -PsdkVersion="$VERSION"
+
+      - name: List what was published
+        if: failure()
+        run: |
+          echo "No version tag was created. If a package below is published, see CONTRIBUTING.md."
+          Tools/kotlin-registry.sh list "$VERSION"
+
+  tag:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the version tag
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$VERSION" -f sha="$GITHUB_SHA"
