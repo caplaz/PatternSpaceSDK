@@ -1,0 +1,45 @@
+{
+  "appVersion" : "3.0.0",
+  "authRequired" : true,
+  "buildNumber" : "42",
+  "calibrationLUT" : {
+    "blockedReason" : "hdr",
+    "checksum" : "abc",
+    "name" : "Rec.709",
+    "sdiOutput" : "active",
+    "state" : "blocked"
+  },
+  "clipOnsetNits" : 1000,
+  "clipOnsetPQSignal" : 0.75,
+  "connectedClientCount" : 1,
+  "currentPatternId" : "p",
+  "displayProfileResolved" : true,
+  "edrHeadroomCurrent" : 8,
+  "edrHeadroomPotential" : 16,
+  "edrHeadroomReference" : 5,
+  "output" : {
+    "blankPending" : true,
+    "blankRequester" : "colourSpace",
+    "blanked" : "remote",
+    "epoch" : "epoch-1",
+    "failure" : "outputUnknown",
+    "idleBlankSeconds" : 300,
+    "owner" : "jsonClient",
+    "ownerConnected" : true,
+    "revision" : 9007199254740993
+  },
+  "outputColorPresetId" : "sdrReferenceSRGB",
+  "outputColorPresetImplementationStatus" : "native",
+  "panelChange" : {
+    "from" : "sdr",
+    "to" : "hdr10"
+  },
+  "protocolVersion" : "1.4",
+  "referenceWhiteNits" : 100,
+  "referenceWhiteNitsSource" : "system",
+  "sdkVersion" : "1.6.0",
+  "selectedDisplayId" : "main",
+  "selectedMeasurementRange" : "full",
+  "selectedSource" : "json",
+  "sourceActive" : true
+}

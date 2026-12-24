@@ -5,9 +5,11 @@ plugins {
 
 kotlin { jvmToolchain(21) }
 
-// Only the server is named. The models must arrive with it.
+// The models are not named. They must arrive with the others.
 dependencies {
-    implementation("com.caplaz.patternspace:sdk-server:${providers.gradleProperty("sdkVersion").get()}")
+    val sdkVersion = providers.gradleProperty("sdkVersion").get()
+    implementation("com.caplaz.patternspace:sdk-server:$sdkVersion")
+    implementation("com.caplaz.patternspace:sdk-client:$sdkVersion")
 }
 
 application { mainClass.set("MainKt") }

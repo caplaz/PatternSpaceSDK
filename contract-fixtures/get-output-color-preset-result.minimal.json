@@ -1,0 +1,19 @@
+{
+  "catalogRevision" : "r1",
+  "displayId" : "main",
+  "preset" : {
+    "dynamicRange" : "hdr",
+    "family" : "hdrReference",
+    "gamut" : "p3D65",
+    "group" : "hdr",
+    "id" : "hdrP3D65PQ",
+    "implementationStatus" : "native",
+    "inputEncoding" : "pqSt2084",
+    "label" : "HDR",
+    "requiresPro" : true,
+    "supported" : true,
+    "toneMapping" : "none",
+    "transfer" : "pqSt2084",
+    "whitePoint" : "d65"
+  }
+}

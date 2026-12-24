@@ -1,0 +1,12 @@
+{
+  "bitDepth" : 10,
+  "colorFormat" : "RGB",
+  "hdrMode" : "HDR10",
+  "name" : "TV",
+  "outputRange" : "full",
+  "refreshRate" : 60,
+  "resolution" : {
+    "height" : 2160,
+    "width" : 3840
+  }
+}

@@ -118,7 +118,7 @@ If your library always fragments large messages, update the host.
 
 Send `/` in the base64 as it is. JSON allows writing it as `\/`, and some encoders
 do that by default (Swift's `JSONEncoder` does unless you set
-`.withoutEscapingSlashes`). Base64 can be mostly `/` (samples just below 1.0 are),
+`.withoutEscapingSlashes`, and so does Android's `JSONObject`). Base64 can be mostly `/` (samples just below 1.0 are),
 so escaping can push a chunk past 65,536 bytes and the connection is dropped.
 
 ## Hashing
@@ -276,11 +276,13 @@ carries 60,000 such characters for the whole chunk.
 }
 ```
 
-## Using the Swift client
+## Using the SDK client
 
 The SDK client does all of the above. It validates the samples, encodes the
 payload, hashes it, splits it into chunks, paces the requests, honours the
 host's cache and stops at the first error.
+
+Swift:
 
 ```swift
 import PatternSpaceSDKClient
@@ -301,6 +303,28 @@ let status = try await client.calibration.uploadLUT(
 print(status.state)      // "active"
 print(status.checksum)   // the host's SHA-256 of the stored payload bytes
 ```
+
+Kotlin:
+
+```kotlin
+// 17³ ramp, in .cube order.
+val size = 17
+val rgb = FloatArray(3 * size * size * size) { it % 1000 / 1000f }
+
+val status = client.calibration.uploadLUT(
+    size = size,
+    rgb = rgb,
+    name = "ramp.cube",
+    apply = true,
+    progress = { sent, total -> println("uploaded $sent/$total") },
+)
+
+println(status.state)      // "active"
+println(status.checksum)   // the host's SHA-256 of the stored payload bytes
+```
+
+The errors below have the same names in Kotlin, with a capital first letter:
+`PatternSpaceClientError.FeatureUnavailable`.
 
 The client reads `capabilities.list` once per connection and throws
 `PatternSpaceClientError.featureUnavailable` before sending anything when the
@@ -325,6 +349,10 @@ To clear a LUT later:
 let status = try await client.calibration.clearLUT()
 ```
 
+```kotlin
+val status = client.calibration.clearLUT()
+```
+
 ## Using the raw protocol
 
 An integrator that speaks the protocol directly has to do the encoding
@@ -336,5 +364,4 @@ itself. The pieces are:
 - one JSON-RPC request per chunk, in index order, with a gap between them.
 
 Any language with a SHA-256 and a base64 implementation can do this. The SDK
-client's `LUTUploadEncoding` is the reference implementation, and it is
-dependency-free.
+clients' `LUTUploadEncoding` ([Swift](../swift/Sources/PatternSpaceSDKClient/LUTUploadEncoding.swift), [Kotlin](../kotlin/sdk-client/src/main/java/com/patternspace/sdk/client/LUTUploadEncoding.kt)) is the reference implementation.

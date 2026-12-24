@@ -4,7 +4,7 @@ These optional additions retain PatternSpace Link protocol 1.3 — the protocol 
 
 ## Discovery and compatibility
 
-`CapabilityFeatures.signalSnapshot` and `signalProbe` are optional Boolean fields with nil defaults. Older hosts omit them. Clients enable a feature only when its flag is true and handle method-not-found safely. The dispatcher filters the two unsupported methods from the host-supplied namespace manifest and removes their flags. Every existing namespace entry stays unchanged. `JSONRPCDispatcher.routeManifest` is the complete SDK surface, including optional methods.
+`CapabilityFeatures.signalSnapshot` and `signalProbe` are optional Boolean fields that default to nil (`null` in Kotlin). Older hosts omit them. Clients enable a feature only when its flag is true and handle method-not-found safely. The dispatcher filters the two unsupported methods from the host-supplied namespace manifest and removes their flags. Every existing namespace entry stays unchanged. `JSONRPCDispatcher.routeManifest` (Kotlin: `PatternSpaceServer.routeManifest`) is the complete SDK surface, including optional methods.
 
 Existing server conformers need no additions: `supportsSignalSnapshot` and `supportsSignalProbe` default to false, and the associated methods default to throwing `methodNotFound`. Opt-in hosts implement the flag, method and advertised capability together. No cases are added to existing public enums.
 
@@ -16,6 +16,10 @@ The delegate is:
 
 ```swift
 func signalSnapshot(context: OutputRequestContext) async throws -> SignalSnapshotResponse
+```
+
+```kotlin
+suspend fun signalSnapshot(context: OutputRequestContext): SignalSnapshotResponse
 ```
 
 The result is a response envelope:
@@ -61,7 +65,7 @@ Provenance includes received, calculated, appReported, packed, unknown and notAp
 
 Every stage retains at most 64 sample records, in order, with `totalSampleCount` and `omittedSampleCount`. The initializer bounds records; validated decoding rejects oversized or inconsistent wire counts. Missing records are explicitly omitted and must not appear silently absent. No frame buffer field exists.
 
-`SignalSnapshotResponse.validatedData()` verifies schema version, finite numbers and authorization consistency, then encodes sorted-key UTF-8 JSON. It caps the payload at 256 KiB. If optional stage fields/samples exceed the bound, it removes those details, preserves immutable identities/counts, adds top-level `payloadLimit`, and marks affected stages with that omission reason. If the retained identity/envelope still exceeds the limit, encoding throws. The dispatcher also checks the complete JSON-RPC success response bound. `decodeValidated` checks bytes and the schema header before decoding and validates finite fields/counts afterward. Both client transports accept complete incoming SDK messages up to 256 KiB, including the JSON-RPC envelope; server incoming request limits are unchanged. Malformed or oversized host evidence becomes an error, not plausible truncated evidence.
+`SignalSnapshotResponse.validatedData()` verifies schema version, finite numbers and authorization consistency, then encodes sorted-key UTF-8 JSON. It caps the payload at 256 KiB. If optional stage fields/samples exceed the bound, it removes those details, preserves immutable identities/counts, adds top-level `payloadLimit`, and marks affected stages with that omission reason. If the retained identity/envelope still exceeds the limit, encoding throws. The dispatcher also checks the complete JSON-RPC success response bound. `decodeValidated` checks bytes and the schema header before decoding and validates finite fields/counts afterward. The clients accept complete incoming SDK messages up to 256 KiB, including the JSON-RPC envelope; server incoming request limits are unchanged. Malformed or oversized host evidence becomes an error, not plausible truncated evidence.
 
 Nonfinite optional scalar/sample inputs become unavailable with `nonFinite`. Mandatory capture intervals retain their original timestamp inputs; NaN/infinity or reversed intervals fail validation as `invalidEvidence` rather than inventing an observation time. Other invalid geometry values fail validated encoding. Consumers should use validated envelope APIs instead of directly decoding untrusted evidence. The SDK does not perform user export redaction: hosts must replace potentially identifying lifetimes/IDs with export-local opaque IDs and remove sensitive names, paths, IPs, serials and sessions from optional descriptions. Share `evidence` only, using a frozen redacted copy.
 
@@ -80,12 +84,16 @@ Parameters are the flat `PatchParams` shape plus `expectedContextGuard`:
 }
 ```
 
-Swift wraps these in `SignalProbeParams(patch:expectedContextGuard:)`. The guard must contain 1–512 bytes of printable non-whitespace ASCII; contents are opaque and have no SDK semantics. Missing, wrong-type, empty, oversized or malformed guards return `invalidParams`. Patch color, geometry, count and bit depth pass the exact shared ordinary patch parser. Unsupported probes return method-not-found even while the JSON source is inactive; supported probes require an active source.
+Both SDKs wrap these in `SignalProbeParams`, with the members `patch` and `expectedContextGuard`. The guard must contain 1–512 bytes of printable non-whitespace ASCII; contents are opaque and have no SDK semantics. Missing, wrong-type, empty, oversized or malformed guards return `invalidParams`. Patch color, geometry, count and bit depth pass the exact shared ordinary patch parser. Unsupported probes return method-not-found even while the JSON source is inactive; supported probes require an active source.
 
 The delegate is:
 
 ```swift
 func displayProbe(_ params: SignalProbeParams, context: OutputRequestContext) async throws
+```
+
+```kotlin
+suspend fun displayProbe(params: SignalProbeParams, context: OutputRequestContext)
 ```
 
 Hosts must compare the authenticated connection, guard and current expected context synchronously on the admission actor immediately before existing output admission, with no suspension between check and commit. The dispatcher cannot validate app-owned context. Stale target/configuration/ownership context throws `displayError`; a guard bound to a different connection throws `notAuthorized`; inactive source throws `sourceNotActive`. Rejected probes must not mutate output, advance ownership or consume render allowance. Never implement unsupported or stale probes using unguarded `displayPatch` fallback.
@@ -104,4 +112,12 @@ if response.evidence.isSupportedSchema,
 }
 ```
 
-Display success remains ordinary admission, not physical presentation. Submitted SDI work follows the host's existing confirmation contract. SDK methods add no timeout, retry, automatic replay or transport teardown. Cancel cannot recall dispatched/admitted samples. Apps may settle a local UI deadline as outcome unknown while retaining the SDK continuation and serial output queue slot until the real response or disconnect; they must not free that slot, replace the worker or claim the sample was cancelled. Existing output blank/resume and composer ordering stays unchanged.
+```kotlin
+val response = client.device.signalSnapshot()
+val authorization = response.probeAuthorization
+if (response.evidence.isSupportedSchema && authorization != null) {
+    client.pattern.displayProbe(SignalProbeParams(sample, authorization.expectedContextGuard))
+}
+```
+
+Display success remains ordinary admission, not physical presentation. Submitted SDI work follows the host's existing confirmation contract. The SDKs never retry or replay a call. Swift adds no timeout; in Kotlin a call without an answer fails after 30 seconds and the client opens a new connection, which leaves the outcome unknown. Cancel cannot recall dispatched/admitted samples. Apps may settle a local UI deadline as outcome unknown while retaining the SDK continuation and serial output queue slot until the real response or disconnect; they must not free that slot, replace the worker or claim the sample was cancelled. Existing output blank/resume and composer ordering stays unchanged.

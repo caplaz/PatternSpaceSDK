@@ -1,0 +1,22 @@
+{
+  "connection" : "builtIn",
+  "effectivePeakWhite" : 1.5,
+  "id" : "main",
+  "maximumCurrentEDR" : 2,
+  "maximumPotentialEDR" : 4,
+  "name" : "Main",
+  "peakWhite" : 1.5,
+  "peakWhiteRange" : {
+    "maximum" : 4,
+    "minimum" : 0.25
+  },
+  "resolution" : {
+    "height" : 2160,
+    "width" : 3840
+  },
+  "selected" : true,
+  "supportedOutputColorPresetIds" : [
+
+  ],
+  "supportsPeakWhiteControl" : true
+}

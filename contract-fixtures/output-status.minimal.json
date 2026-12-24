@@ -1,0 +1,11 @@
+{
+  "blankPending" : false,
+  "blankRequester" : null,
+  "blanked" : null,
+  "epoch" : "epoch-1",
+  "failure" : null,
+  "idleBlankSeconds" : null,
+  "owner" : "none",
+  "ownerConnected" : false,
+  "revision" : 0
+}

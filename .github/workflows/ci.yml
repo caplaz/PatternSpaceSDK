@@ -8,34 +8,52 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+# Jobs are skipped inside the workflow, not with "paths" above: a required check that never
+# starts would block a pull request, and a skipped one does not.
 jobs:
+  changes:
+    name: Find what changed
+    runs-on: ubuntu-latest
+    outputs:
+      swift: ${{ steps.find.outputs.swift }}
+      kotlin: ${{ steps.find.outputs.kotlin }}
+      both: ${{ steps.find.outputs.both }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: find
+        env:
+          # A pull request is checked out as a merge, whose first parent is the target branch.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        shell: bash # Adds pipefail, so a failing script fails the job.
+        run: Tools/ci-changes.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
+
   test:
     name: Swift test
+    needs: changes
+    if: needs.changes.outputs.swift == 'true'
     runs-on: macos-15
-
+    timeout-minutes: 30
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Show Swift version
-        run: swift --version
-
-      - name: Build
-        run: swift build
-
-      - name: Test
-        run: swift test
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: swift build
+      - run: swift test
 
   kotlin:
     name: Kotlin test
+    needs: changes
+    if: needs.changes.outputs.kotlin == 'true'
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
@@ -48,3 +66,28 @@ jobs:
         run: |
           (cd kotlin && ./gradlew publishToMavenLocal -PsdkVersion=0.0.0-ci -Dmaven.repo.local="$RUNNER_TEMP/m2")
           kotlin/gradlew -p Tools/kotlin-consumer run -PsdkVersion=0.0.0-ci -PsdkRepo="$RUNNER_TEMP/m2"
+
+  # A change in one language can break its agreement with the other.
+  together:
+    name: Swift and Kotlin together
+    needs: changes
+    if: needs.changes.outputs.both == 'true'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Check that Kotlin has every Swift test
+        run: python3 Tools/test-parity.py
+
+      - name: Compare the shared message fixtures with the Swift types
+        run: |
+          swift run --package-path Tools/ContractFixtures ContractFixtures contract-fixtures
+          [ -z "$(git status --porcelain contract-fixtures)" ] || { git diff contract-fixtures; exit 1; }
+
+      - name: Run Swift and Kotlin against each other
+        run: Tools/interop.sh

@@ -2,8 +2,14 @@ package com.patternspace.sdk.server.dispatch
 
 import com.patternspace.sdk.core.json.PSDispatchError
 import com.patternspace.sdk.core.json.PSErrorCode
+import com.patternspace.sdk.core.json.jsonObjectOf
+import com.patternspace.sdk.core.json.jsonString
 import com.patternspace.sdk.core.models.BitDepth
+import com.patternspace.sdk.core.models.CalibrationLUTLimits
 import com.patternspace.sdk.core.models.NormalizedRectangle
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.Base64
 import kotlin.math.sqrt
 
 internal object InputValidator {
@@ -57,4 +63,41 @@ internal object InputValidator {
     fun validatePeakWhite(value: Double) {
         if (!value.isFinite()) throw PSDispatchError(PSErrorCode.INVALID_PARAMS, "peakWhite must be a finite number")
     }
+
+    fun lutSize(value: Int): Int {
+        if (value !in CalibrationLUTLimits.SIZES) throw lutError("badSize", "size must be one of ${CalibrationLUTLimits.SIZES}")
+        return value
+    }
+
+    /** Capitals are refused, because the protocol carries lowercase only. */
+    fun lowercaseSHA256(value: String): String {
+        if (value.length != 64 || !value.all { it in '0'..'9' || it in 'a'..'f' }) {
+            throw lutError("badHash", "sha256 must be 64 lowercase hex characters")
+        }
+        return value
+    }
+
+    /** Whole RGB samples, each a finite number from 0 to 1. */
+    fun lutChunk(base64: String): ByteArray {
+        val data = try {
+            Base64.getDecoder().decode(base64)
+        } catch (_: IllegalArgumentException) {
+            ByteArray(0)
+        }
+        if (data.isEmpty()) throw lutError("badChunk", "data must be base64")
+        if (data.size % 12 != 0) throw lutError("badChunk", "data must hold whole RGB samples")
+        if (data.size > CalibrationLUTLimits.CHUNK_BYTES) {
+            throw lutError("badChunk", "data must not exceed ${CalibrationLUTLimits.CHUNK_BYTES} bytes")
+        }
+        val samples = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+        while (samples.hasRemaining()) {
+            val sample = samples.get()
+            // False for NaN as well.
+            if (!(sample >= 0f && sample <= 1f)) throw lutError("badChunk", "samples must be finite numbers in 0...1")
+        }
+        return data
+    }
+
+    private fun lutError(reason: String, message: String) =
+        PSDispatchError(PSErrorCode.INVALID_PARAMS, message, jsonObjectOf("reason" to reason.jsonString()))
 }

@@ -1,0 +1,35 @@
+{
+  "display" : {
+    "cgColorSpaceName" : "kCGColorSpaceDisplayP3",
+    "colorSpaceName" : "Display P3",
+    "connection" : "builtIn",
+    "displayProfileResolved" : true,
+    "effectivePeakWhite" : 1.5,
+    "id" : "main",
+    "maximumCurrentEDR" : 2,
+    "maximumPotentialEDR" : 4,
+    "name" : "Main",
+    "outputColorPresetId" : "hdrBT2020PQ",
+    "outputColorPresetImplementationStatus" : "native",
+    "peakWhite" : 1.5,
+    "peakWhiteRange" : {
+      "maximum" : 4,
+      "minimum" : 0.25
+    },
+    "refreshRate" : 60,
+    "resolution" : {
+      "height" : 2160,
+      "width" : 3840
+    },
+    "selected" : true,
+    "selectedMeasurementRange" : "legal",
+    "supportedOutputColorPresetIds" : [
+      "deviceNative",
+      "vendor.new"
+    ],
+    "supportsPeakWhiteControl" : true
+  },
+  "scope" : "host",
+  "selectedDisplayId" : "main",
+  "selectedMeasurementRange" : "legal"
+}

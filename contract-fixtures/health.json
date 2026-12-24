@@ -1,0 +1,8 @@
+{
+  "authRequired" : true,
+  "discoveryVersion" : 1,
+  "instanceID" : "0A1B2C3D-0000-4000-8000-ABCDEF012345",
+  "platform" : "macOS",
+  "protocolVersion" : "1.4",
+  "service" : "PatternSpace"
+}

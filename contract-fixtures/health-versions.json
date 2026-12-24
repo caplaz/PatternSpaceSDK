@@ -1,0 +1,62 @@
+[
+  {
+    "accepted" : true,
+    "value" : "1.0"
+  },
+  {
+    "accepted" : true,
+    "value" : "1.4"
+  },
+  {
+    "accepted" : true,
+    "value" : "1.9"
+  },
+  {
+    "accepted" : true,
+    "value" : "1.65535"
+  },
+  {
+    "accepted" : false,
+    "value" : "1.65536"
+  },
+  {
+    "accepted" : false,
+    "value" : "2.0"
+  },
+  {
+    "accepted" : false,
+    "value" : "1"
+  },
+  {
+    "accepted" : false,
+    "value" : "1."
+  },
+  {
+    "accepted" : false,
+    "value" : "1.4.0"
+  },
+  {
+    "accepted" : false,
+    "value" : "01.4"
+  },
+  {
+    "accepted" : true,
+    "value" : "1.04"
+  },
+  {
+    "accepted" : false,
+    "value" : "1.+4"
+  },
+  {
+    "accepted" : false,
+    "value" : "1.-1"
+  },
+  {
+    "accepted" : false,
+    "value" : ""
+  },
+  {
+    "accepted" : false,
+    "value" : "1.٤"
+  }
+]

@@ -1,0 +1,72 @@
+{
+  "evidence" : {
+    "appMapping" : {
+      "fields" : [
+
+      ],
+      "omittedSampleCount" : 0,
+      "reason" : "pending",
+      "samples" : [
+
+      ],
+      "status" : "available",
+      "totalSampleCount" : 0
+    },
+    "capture" : {
+      "completedAt" : 2.5,
+      "startedAt" : 1.5
+    },
+    "freshness" : "current",
+    "identity" : {
+      "acceptedContentID" : "a",
+      "acceptedSequence" : 5,
+      "configurationRevision" : 3,
+      "diagnosticsEpoch" : "e",
+      "ownershipRevision" : 4,
+      "publishedContentID" : "p",
+      "publishedSequence" : 6,
+      "revision" : 1,
+      "sourceLifetime" : "s",
+      "targetLifetime" : "t",
+      "targetRevision" : 2
+    },
+    "omissions" : [
+      "payloadLimit"
+    ],
+    "physicalSignal" : {
+      "fields" : [
+
+      ],
+      "omittedSampleCount" : 0,
+      "samples" : [
+
+      ],
+      "status" : "unknown",
+      "totalSampleCount" : 0
+    },
+    "schemaVersion" : 1,
+    "sdiFrame" : {
+      "fields" : [
+
+      ],
+      "omittedSampleCount" : 0,
+      "samples" : [
+
+      ],
+      "status" : "unknown",
+      "totalSampleCount" : 0
+    },
+    "source" : {
+      "fields" : [
+
+      ],
+      "omittedSampleCount" : 0,
+      "reason" : "payloadLimit",
+      "samples" : [
+
+      ],
+      "status" : "available",
+      "totalSampleCount" : 0
+    }
+  }
+}

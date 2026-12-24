@@ -64,7 +64,7 @@ jobs:
         run: |
           ./gradlew build -PsdkVersion="$VERSION"
           mkdir -p "$RUNNER_TEMP/jars"
-          for module in sdk-core sdk-server; do
+          for module in sdk-core sdk-server sdk-client; do
             cp "$module/build/libs/$module-$VERSION.jar" "$RUNNER_TEMP/jars/$module.jar"
           done
 
@@ -80,9 +80,9 @@ jobs:
         if: ${{ inputs.rehearse_failure }}
         run: exit 1
 
-      - name: Publish sdk-server
+      - name: Publish sdk-server and sdk-client
         working-directory: kotlin
-        run: ./gradlew :sdk-server:publish -PsdkVersion="$VERSION"
+        run: ./gradlew :sdk-server:publish :sdk-client:publish -PsdkVersion="$VERSION"
 
       - name: Check the published packages
         run: |

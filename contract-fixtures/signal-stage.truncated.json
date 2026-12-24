@@ -1,0 +1,458 @@
+{
+  "fields" : [
+
+  ],
+  "omittedSampleCount" : 6,
+  "samples" : [
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 0,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 1,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 2,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 3,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 4,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 5,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 6,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 7,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 8,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 9,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 10,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 11,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 12,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 13,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 14,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 15,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 16,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 17,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 18,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 19,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 20,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 21,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 22,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 23,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 24,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 25,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 26,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 27,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 28,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 29,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 30,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 31,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 32,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 33,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 34,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 35,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 36,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 37,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 38,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 39,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 40,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 41,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 42,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 43,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 44,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 45,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 46,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 47,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 48,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 49,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 50,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 51,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 52,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 53,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 54,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 55,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 56,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 57,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 58,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 59,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 60,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 61,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 62,
+      "role" : "rectangle"
+    },
+    {
+      "fields" : [
+
+      ],
+      "ordinal" : 63,
+      "role" : "rectangle"
+    }
+  ],
+  "status" : "unknown",
+  "totalSampleCount" : 70
+}

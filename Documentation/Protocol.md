@@ -15,7 +15,7 @@ resource path (e.g. `/`) so that hostPort and Bonjour client endpoints — which
 cannot carry a path — can connect. The bearer token is the authentication
 boundary.
 
-Bonjour service type:
+DNS-SD (Bonjour) service type:
 
 ```text
 _patternspace._tcp
@@ -125,7 +125,7 @@ Protocol `1.4` adds two optional feature flags:
 | `rangeScalingControl` | The host honours [`rangeScaling`](#values-bit-depth-and-range-scaling) on pattern calls, on every output it can select. Check it before sending `"rangeScaling": "none"`. |
 | `calibrationLUTUpload` | The host accepts chunked calibration LUT uploads. Check it before calling the `calibration.*` methods. |
 
-Both are absent from hosts that speak protocol `1.3` or earlier, so a client must read "absent" as "unsupported". This check is not optional for `rangeScaling`: an older host ignores parameters it does not know, so it would accept the patch and range-scale it without any error. The Swift client reads `capabilities.list` once per connection and throws `PatternSpaceClientError.featureUnavailable` before sending a call the host does not support; a host that advertises a flag it does not implement answers `methodNotFound`, which the client maps to the same error. After a reconnect the client reads the capabilities again, because the next host may be a different version.
+Both are absent from hosts that speak protocol `1.3` or earlier, so a client must read "absent" as "unsupported". This check is not optional for `rangeScaling`: an older host ignores parameters it does not know, so it would accept the patch and range-scale it without any error. The SDK clients read `capabilities.list` once per connection and throw `PatternSpaceClientError.featureUnavailable` (Kotlin: `FeatureUnavailable`) before sending a call the host does not support; a host that advertises a flag it does not implement answers `methodNotFound`, which the client maps to the same error. After a reconnect the client reads the capabilities again, because the next host may be a different version.
 
 ## Pattern Methods
 
@@ -330,9 +330,9 @@ Returns display inventory and selected display metadata.
 }
 ```
 
-`platform` is `macOS`, `iOS`, or `tvOS`. `connection` is `builtIn`, `wired`, `airPlay`, or `unknown`. `peakWhite` is the stored EDR-relative Peak White value. `effectivePeakWhite` is the value currently in use after non-destructive clamping to the display's current capability.
+`platform` is `macOS`, `iOS`, `tvOS` or `Android`. Clients must accept other names. `connection` is `builtIn`, `wired`, `airPlay`, or `unknown`. `peakWhite` is the stored EDR-relative Peak White value. `effectivePeakWhite` is the value currently in use after non-destructive clamping to the display's current capability.
 
-`platform` is a strict, closed enumeration. A client built on SDK 1.2.0 or earlier cannot decode a `"tvOS"` host from `display.list` or `capabilities.list`, and fails to decode the whole response. Upgrade clients to SDK 1.3.0 before the tvOS app is released.
+Before SDK 2.0.0 the Swift SDK treated `platform` as a closed enumeration and failed to decode the whole response of `display.list` and `capabilities.list` for a name it did not know: `"tvOS"` up to SDK 1.2.0, `"Android"` in all of 1.x. Upgrade clients to SDK 2.0.0 before they meet an Android host.
 
 Preset IDs are open strings. `supportedOutputColorPresetIds` is a quick display-entry summary; clients that need labels, groups, support reasons, or color-science details should call the preset catalog methods below. The arrays in this document are illustrative and are not exhaustive; use `display.listOutputColorPresets` for the live catalog.
 
@@ -857,7 +857,7 @@ Standard JSON-RPC codes (`-32700`, `-32600`, `-32601`, `-32602`, `-32603`) keep 
 
 Sent after a successful WebSocket upgrade. The server accepts one client at a time. A new successful WebSocket upgrade drops any existing client before `connectionReady` is sent to the new client. The payload may include an optional `output` [`OutputStatus`](#outputstatus), which establishes the status `epoch` for the connection.
 
-The Swift client fences delivery by connection: no event from a replaced socket is delivered after the new connection's `connectionReady`.
+The SDK clients fence delivery by connection: no event from a replaced socket is delivered after the new connection's `connectionReady`.
 
 ### `pattern.changed`
 

@@ -1,0 +1,20 @@
+[
+  {
+    "chunkBytes" : 45000,
+    "chunkCount" : 2,
+    "size" : 17,
+    "totalBytes" : 58956
+  },
+  {
+    "chunkBytes" : 45000,
+    "chunkCount" : 10,
+    "size" : 33,
+    "totalBytes" : 431244
+  },
+  {
+    "chunkBytes" : 45000,
+    "chunkCount" : 74,
+    "size" : 65,
+    "totalBytes" : 3295500
+  }
+]

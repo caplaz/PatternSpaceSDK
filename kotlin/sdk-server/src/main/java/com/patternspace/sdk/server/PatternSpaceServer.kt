@@ -1,358 +1,300 @@
 package com.patternspace.sdk.server
 
 import com.patternspace.sdk.core.events.PatternSpaceEvent
-import com.patternspace.sdk.core.json.JSONRPCErrorPayload
 import com.patternspace.sdk.core.json.JSONRPCNotification
 import com.patternspace.sdk.core.json.JSONValue
-import com.patternspace.sdk.core.json.PSErrorCode
 import com.patternspace.sdk.core.json.jsonObjectOf
 import com.patternspace.sdk.core.json.jsonString
 import com.patternspace.sdk.core.models.ConnectionReadyParams
+import com.patternspace.sdk.core.models.PatternSpaceHealth
+import com.patternspace.sdk.core.models.PlatformName
 import com.patternspace.sdk.server.dispatch.JSONRPCDispatcher
-import com.patternspace.sdk.server.websocket.WebSocketFrame
-import com.patternspace.sdk.server.websocket.WebSocketFrameCodec
-import com.patternspace.sdk.server.websocket.FrameDecodeResult
-import com.patternspace.sdk.server.websocket.UpgradeResult
+import com.patternspace.sdk.server.dispatch.JSONRPCRoute
+import com.patternspace.sdk.server.websocket.ClientConnection
+import com.patternspace.sdk.server.websocket.ClientConnection.Lifecycle
 import com.patternspace.sdk.server.websocket.WebSocketUpgradeHandler
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
+import java.io.IOException
+import java.net.BindException
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.UUID
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * WebSocket JSON-RPC server for hosts that support PatternSpace Link.
  *
- * It serves one client: a new authenticated client replaces the current one.
+ * It serves one client: a new authenticated client replaces the current one. Advertise it with
+ * [SERVICE_TYPE] and [serviceAttributes], through the discovery service of your platform.
  *
  * Connections that have not finished the handshake are limited to 16 at once and 5 seconds each.
  */
 public class PatternSpaceServer internal constructor(
-    private val token: String?,
+    token: String?,
+    platform: PlatformName,
     delegate: PatternSpaceServerDelegate,
     private val connectionReady: (authenticated: Boolean) -> ConnectionReadyParams,
     private val scope: CoroutineScope,
-    private val clockMillis: () -> Long = System::currentTimeMillis,
-    handshakeTimer: HandshakeTimer,
+    private val timer: DeadlineTimer,
+    private val clockMillis: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val requestsPerSecond: Int = 60,
 ) {
     /**
      * @param token bearer token that clients must send in the `Authorization` header, or null to
      *   accept every client. Use null only on a trusted local network.
+     * @param platform what this host reports before a client connects.
      * @param connectionReady builds the first message sent to each new client.
      */
     public constructor(
         token: String?,
+        platform: PlatformName,
         delegate: PatternSpaceServerDelegate,
         connectionReady: (authenticated: Boolean) -> ConnectionReadyParams,
         scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    ) : this(
-        token = token,
-        delegate = delegate,
-        connectionReady = connectionReady,
-        scope = scope,
-        handshakeTimer = HandshakeTimer { delayMillis, action ->
-            val job = scope.launch(Dispatchers.Default) {
-                delay(delayMillis)
-                action()
-            }
-            val cancel: () -> Unit = { job.cancel() }
-            cancel
-        },
-    )
+    ) : this(token, platform, delegate, connectionReady, scope, DeadlineTimer.on(scope))
 
-    private val pending = PendingHandshakes(handshakeTimer)
+    /**
+     * Called once for each client when it becomes the active one, with the ID that all its requests
+     * carry. When it replaces another client, that one's [onClientDisconnected] comes first.
+     *
+     * All callbacks of this class run one at a time, in the order things happened. [stop] waits for a
+     * running callback and calls the remaining ones itself. So keep them short, and never wait in
+     * one for the thread that may call [stop], such as the main thread.
+     */
+    @Volatile public var onClientConnected: ((clientID: UUID) -> Unit)? = null
+
+    /** Called exactly once for each client reported to [onClientConnected]. */
+    @Volatile public var onClientDisconnected: ((clientID: UUID, reason: ClientDisconnectReason) -> Unit)? = null
+
+    /**
+     * Called when the server listens, or could not start. A port that is still in use, for example by
+     * a server that was just stopped, is tried again for about two seconds first. Never called once
+     * [stop] has begun.
+     */
+    @Volatile public var onListenerEvent: ((PatternSpaceServerListenerEvent) -> Unit)? = null
+
+    internal var bindRetryPolicy = BindRetryPolicy()
+
+    private val authenticated = token != null
+    private val upgradeHandler = WebSocketUpgradeHandler(token, PatternSpaceHealth(platform.rawValue, authRequired = authenticated))
+    private val dispatcher = JSONRPCDispatcher(delegate)
 
     // Unauthenticated peers block here, not on the threads that the host app shares.
-    private val handshakeDispatcher = Dispatchers.IO.limitedParallelism(PendingHandshakes.MAX_PENDING)
-    private val dispatcher = JSONRPCDispatcher(delegate)
-    private val clients = LinkedHashSet<ClientSession>()
-    private val authenticatedOnConnect = token != null
-    private var serverSocket: ServerSocket? = null
-    private var acceptJob: Job? = null
-    @Volatile private var stopping = false
+    private val handshakeDispatcher = Dispatchers.IO.limitedParallelism(MAX_PENDING_HANDSHAKES)
 
-    internal val pendingHandshakes: Int get() = pending.count
+    /** Held during each lifecycle change and its callbacks. Taken before [state], never after it. */
+    private val lifecycle = ReentrantLock()
 
-    /** The port the server listens on, or 0 when it is stopped. */
-    public val boundPort: Int get() = serverSocket?.localPort ?: 0
+    /** Guards the fields below and [ClientConnection.lifecycle]. Never held during a callback. */
+    private val state = Any()
+    private var stopped = true
 
-    /** Starts listening. Throws if the port cannot be bound. */
-    public fun start(port: Int = DEFAULT_PORT, deviceName: String = "PatternSpace") {
-        if (serverSocket != null) return
-        stopping = false
-        val socket = ServerSocket(port)
-        serverSocket = socket
-        pending.open()
-        acceptJob = scope.launch(Dispatchers.IO) {
-            while (isActive && !socket.isClosed) {
-                try {
-                    handleSocket(socket.accept(), deviceName)
-                } catch (error: Exception) {
-                    if (stopping || socket.isClosed) break
-                    delay(ACCEPT_RETRY_DELAY_MILLIS) // keep a persistently failing accept from spinning
-                }
+    /** Changes with every start and stop, so that work of an earlier run is ignored. */
+    private var generation = 0
+    private var listener: ServerSocket? = null
+
+    /** Every accepted socket until it is closed, whether or not it is a client. */
+    private val connections = LinkedHashSet<ClientConnection>()
+
+    /** The port the server listens on, or 0 when it does not. */
+    public val boundPort: Int get() = synchronized(state) { listener?.localPort ?: 0 }
+
+    /** Attributes (the TXT record) to advertise this server with. */
+    public val serviceAttributes: Map<String, String> = with(upgradeHandler.health) {
+        mapOf(
+            "protocolVersion" to protocolVersion,
+            "authRequired" to authRequired.toString(),
+            "discoveryVersion" to discoveryVersion.toString(),
+            "instanceID" to instanceID.toString().uppercase(),
+            "platform" to this.platform,
+        )
+    }
+
+    internal val pendingHandshakes: Int get() = synchronized(state) { connections.count { it.lifecycle == Lifecycle.PENDING } }
+    internal val openConnections: List<ClientConnection> get() = synchronized(state) { connections.toList() }
+
+    /**
+     * Starts listening. Returns before the port is bound; [onListenerEvent] reports the outcome.
+     *
+     * @param port 0 for any free port, see [boundPort]
+     */
+    public fun start(port: Int = DEFAULT_PORT) {
+        val address = InetSocketAddress(port)
+        val (run, previous) = lifecycle.withLock {
+            synchronized(state) {
+                stopped = false
+                generation += 1
+                (generation to listener).also { listener = null }
             }
         }
-    }
-
-    internal fun register(client: ClientSession) {
-        val evicted = clients.toList()
-        clients.clear()
-        evicted.forEach { it.close() }
-        clients.add(client)
-        sendConnectionReady(client)
-    }
-
-    internal suspend fun dispatch(data: ByteArray): ByteArray = dispatcher.dispatch(data)
-
-    /** Sends an event to the connected client. */
-    public fun broadcast(event: PatternSpaceEvent) {
-        val payload = encodeEvent(event) ?: return
-        val frame = WebSocketFrameCodec.encode(WebSocketFrame(WebSocketFrame.Opcode.TEXT, payload))
-        clients.forEach { it.send(frame) }
+        previous?.closeQuietly()
+        scope.launch(Dispatchers.IO) {
+            val socket = bind(address, run) ?: return@launch
+            deliver(PatternSpaceServerListenerEvent.Ready(socket.localPort), run)
+            acceptConnections(socket)
+        }
     }
 
     /** Stops listening and closes every connection. */
     public fun stop() {
-        stopping = true
-        acceptJob?.cancel()
-        acceptJob = null
-        runCatching { serverSocket?.close() }
-        serverSocket = null
-        pending.closeAll()
-        val snapshot = clients.toList()
-        clients.clear()
-        snapshot.forEach { it.close() }
-    }
-
-    internal fun encodedEventForTest(event: PatternSpaceEvent): ByteArray =
-        encodeEvent(event) ?: throw IllegalStateException("failed to encode notification")
-
-    private fun sendConnectionReady(client: ClientSession) {
-        val params = JSONValue.parse(JSONValue.json.encodeToString(connectionReady(authenticatedOnConnect)))
-        val payload = JSONRPCNotification("connectionReady", params).toJsonValue()
-        client.send(WebSocketFrameCodec.encode(WebSocketFrame(WebSocketFrame.Opcode.TEXT, JSONValue.stringify(payload).encodeToByteArray())))
-    }
-
-    private fun handleSocket(socket: Socket, deviceName: String) {
-        if (!pending.admit(socket)) {
-            runCatching { socket.close() }
-            return
+        lifecycle.withLock {
+            val open: List<ClientConnection>
+            val registered: List<ClientConnection>
+            val previous: ServerSocket?
+            synchronized(state) {
+                stopped = true
+                generation += 1
+                previous = listener
+                listener = null
+                open = connections.toList()
+                connections.clear()
+                registered = open.filter { it.lifecycle == Lifecycle.REGISTERED }
+                open.forEach(::retire)
+            }
+            previous?.closeQuietly()
+            registered.forEach { onClientDisconnected?.invoke(it.id, ClientDisconnectReason.SERVER_STOPPED) }
+            open.forEach { it.close() }
         }
-        scope.launch(handshakeDispatcher) {
-            // A peer can reset the connection at any point, and the deadline or stop() can close
-            // it during a read. Neither may escape: an uncaught exception ends an Android app.
+    }
+
+    /** Sends an event to the connected client. Does not block. */
+    public fun broadcast(event: PatternSpaceEvent) {
+        val message = encode(event) ?: return
+        val clients = synchronized(state) { connections.filter { it.lifecycle == Lifecycle.REGISTERED } }
+        clients.forEach { it.sendEvent(message) }
+    }
+
+    // Listener
+
+    /** Returns null when the port could not be bound or the run is over. */
+    private suspend fun bind(address: InetSocketAddress, run: Int): ServerSocket? {
+        var retries = 0
+        while (true) {
+            val socket = ServerSocket()
             try {
-                SocketClientSession(socket).use { session ->
-                    if (acceptHandshake(session, socket)) withContext(Dispatchers.IO) { readFrames(session) }
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                // The connection is already closed by `use`.
-            }
-        }.invokeOnCompletion {
-            // Also runs when the scope was cancelled before the coroutine started.
-            pending.finish(socket)
-            runCatching { socket.close() }
-        }
-    }
-
-    /** Returns true when the client is registered and its frames can be read. */
-    private fun acceptHandshake(session: SocketClientSession, socket: Socket): Boolean {
-        try {
-            val request = readHttpRequest(socket) ?: return false
-            return when (val upgrade = WebSocketUpgradeHandler(token).handle(request)) {
-                is UpgradeResult.Accept -> {
-                    session.send(upgrade.data)
-                    val running = pending.finish(socket)
-                    if (running) register(session)
-                    // stop() may have run between the two calls above and missed this client.
-                    if (stopping) session.close()
-                    running
-                }
-                is UpgradeResult.Reject -> {
-                    session.send(upgrade.data)
-                    false
+                socket.reuseAddress = true
+                socket.bind(address)
+                val current = synchronized(state) { isCurrent(run).also { if (it) listener = socket } }
+                return if (current) socket else null.also { socket.closeQuietly() }
+            } catch (error: IOException) {
+                socket.closeQuietly()
+                if (!synchronized(state) { isCurrent(run) }) return null
+                if (error !is BindException || retries >= bindRetryPolicy.maxRetries) {
+                    deliver(PatternSpaceServerListenerEvent.Failed(error), run)
+                    return null
                 }
             }
-        } finally {
-            pending.finish(socket)
+            retries += 1
+            delay(bindRetryPolicy.delayMillis)
         }
     }
 
-    private fun readHttpRequest(socket: Socket): ByteArray? {
-        val input = socket.getInputStream()
-        val bytes = ArrayList<Byte>()
-        while (bytes.size < 16_384) {
-            val next = input.read()
-            if (next < 0) return null
-            bytes.add(next.toByte())
-            val size = bytes.size
-            if (size >= 4 &&
-                bytes[size - 4] == '\r'.code.toByte() &&
-                bytes[size - 3] == '\n'.code.toByte() &&
-                bytes[size - 2] == '\r'.code.toByte() &&
-                bytes[size - 1] == '\n'.code.toByte()
-            ) return bytes.toByteArray()
-        }
-        return null
-    }
-
-    private suspend fun readFrames(session: SocketClientSession) {
-        var buffer = ByteArray(0)
-        while (!session.isClosed) {
-            val chunk = session.receiveAvailable() ?: break
-            buffer += chunk
-            while (true) {
-                when (val decoded = WebSocketFrameCodec.decode(buffer)) {
-                    FrameDecodeResult.Incomplete -> break
-                    FrameDecodeResult.Oversized -> {
-                        session.send(closeFrame(1009))
-                        session.close()
-                        return
-                    }
-                    FrameDecodeResult.ProtocolError -> {
-                        session.send(closeFrame(1002))
-                        session.close()
-                        return
-                    }
-                    is FrameDecodeResult.Frame -> {
-                        buffer = buffer.copyOfRange(decoded.consumed, buffer.size)
-                        handleFrame(decoded.frame, session)
-                    }
-                }
+    private suspend fun acceptConnections(socket: ServerSocket) {
+        while (!socket.isClosed) {
+            try {
+                accept(socket.accept())
+            } catch (_: IOException) {
+                // Closed by stop(), or a failure that may pass, such as too many open files.
+                if (!socket.isClosed) delay(ACCEPT_RETRY_DELAY_MILLIS)
             }
         }
     }
 
-    private suspend fun handleFrame(frame: WebSocketFrame, session: SocketClientSession) {
-        when (frame.opcode) {
-            WebSocketFrame.Opcode.TEXT -> {
-                val response = if (session.allowTextRequest(clockMillis())) {
-                    dispatch(frame.payload)
-                } else {
-                    rateLimitResponse(frame.payload)
-                }
-                session.send(WebSocketFrameCodec.encode(WebSocketFrame(WebSocketFrame.Opcode.TEXT, response)))
-            }
-            WebSocketFrame.Opcode.PING -> session.send(WebSocketFrameCodec.encode(WebSocketFrame(WebSocketFrame.Opcode.PONG, frame.payload)))
-            WebSocketFrame.Opcode.CLOSE -> {
-                // Swift always replies with a normal-closure status (1000), never echoing the
-                // client payload. This server does the same.
-                session.send(closeFrame(1000))
-                session.close()
-            }
-            else -> Unit
+    private fun deliver(event: PatternSpaceServerListenerEvent, run: Int) = lifecycle.withLock {
+        if (synchronized(state) { isCurrent(run) }) onListenerEvent?.invoke(event)
+    }
+
+    private fun isCurrent(run: Int) = !stopped && generation == run
+
+    // Clients
+
+    internal fun accept(socket: Socket) {
+        val client = ClientConnection(socket, upgradeHandler, dispatcher, scope, timer, clockMillis, requestsPerSecond)
+        val admitted = synchronized(state) {
+            // The accept loop can still deliver a socket after stop().
+            !stopped && connections.count { it.lifecycle == Lifecycle.PENDING } < MAX_PENDING_HANDSHAKES && connections.add(client)
         }
+        if (!admitted) return client.close()
+        client.start(handshakeDispatcher, onUpgraded = { register(client) }, onClosed = { remove(client) })
     }
 
-    private fun closeFrame(code: Int): ByteArray {
-        val payload = byteArrayOf(((code shr 8) and 0xff).toByte(), (code and 0xff).toByte())
-        return WebSocketFrameCodec.encode(WebSocketFrame(WebSocketFrame.Opcode.CLOSE, payload))
-    }
-
-    private fun rateLimitResponse(requestPayload: ByteArray): ByteArray {
-        // Swift only preserves string/int ids, coercing other types to null.
-        // This server does the same.
-        val id = runCatching {
-            when (val parsed = JSONValue.parse(requestPayload).objectValue?.get("id")) {
-                is JSONValue.StringValue, is JSONValue.IntValue -> parsed
-                else -> JSONValue.Null
+    /** Makes [client] the active one. Returns false when the server stopped meanwhile. */
+    private fun register(client: ClientConnection): Boolean {
+        val registered = lifecycle.withLock {
+            val evicted = synchronized(state) {
+                if (!canRegister(client)) return false
+                connections.filter { it.lifecycle == Lifecycle.REGISTERED }.onEach(::retire)
             }
-        }.getOrDefault(JSONValue.Null)
-        return JSONValue.stringify(
-            jsonObjectOf(
-                "jsonrpc" to "2.0".jsonString(),
-                "id" to id,
-                "error" to JSONRPCErrorPayload(
-                    PSErrorCode.RATE_LIMIT_EXCEEDED.rawValue,
-                    PSErrorCode.RATE_LIMIT_EXCEEDED.defaultMessage,
-                ).toJsonValue(),
-            ),
-        ).encodeToByteArray()
+            evicted.forEach { onClientDisconnected?.invoke(it.id, ClientDisconnectReason.EVICTED) }
+            // The callback may have called stop().
+            val register = synchronized(state) {
+                canRegister(client).also { if (it) client.lifecycle = Lifecycle.REGISTERED }
+            }
+            if (register) onClientConnected?.invoke(client.id)
+            evicted.forEach { it.close() }
+            register
+        }
+        if (registered) client.sendConnectionReady(notification("connectionReady", JSONValue.encode(connectionReady(authenticated))))
+        return registered
     }
 
-    private fun encodeEvent(event: PatternSpaceEvent): ByteArray? {
-        val notification = when (event) {
-            is PatternSpaceEvent.ConnectionReady -> JSONRPCNotification(
-                "connectionReady",
-                JSONValue.parse(JSONValue.json.encodeToString(event.params)),
-            )
-            is PatternSpaceEvent.PatternChanged -> JSONRPCNotification(
-                "pattern.changed",
-                jsonObjectOf(
-                    "patternId" to (event.patternId?.jsonString() ?: JSONValue.Null),
-                    "source" to event.source.jsonString(),
-                ),
-            )
-            is PatternSpaceEvent.DeviceStatusChanged -> JSONRPCNotification(
-                "device.statusChanged",
-                JSONValue.parse(JSONValue.json.encodeToString(event.snapshot)),
-            )
-            is PatternSpaceEvent.DisplayChanged -> JSONRPCNotification(
-                "display.changed",
-                JSONValue.parse(JSONValue.json.encodeToString(event.result)),
-            )
-            is PatternSpaceEvent.ConnectionFailed -> return null
+    private fun canRegister(client: ClientConnection) =
+        !stopped && client.lifecycle == Lifecycle.PENDING && client in connections
+
+    private fun remove(client: ClientConnection) = lifecycle.withLock {
+        val notify = synchronized(state) {
+            connections.remove(client)
+            (client.lifecycle == Lifecycle.REGISTERED).also { retire(client) }
         }
-        return JSONValue.stringify(notification.toJsonValue()).encodeToByteArray()
+        if (notify) onClientDisconnected?.invoke(client.id, ClientDisconnectReason.CLOSED)
+    }
+
+    private fun retire(client: ClientConnection) {
+        client.lifecycle = Lifecycle.DISCONNECT_NOTIFIED
+        client.accepting = false
+    }
+
+    // Events
+
+    /** Null for events that exist only in a client. */
+    internal fun encode(event: PatternSpaceEvent): ByteArray? = when (event) {
+        is PatternSpaceEvent.ConnectionReady -> notification("connectionReady", JSONValue.encode(event.params))
+        is PatternSpaceEvent.PatternChanged -> notification(
+            "pattern.changed",
+            jsonObjectOf("patternId" to event.patternId?.jsonString(), "source" to event.source.jsonString()),
+        )
+        is PatternSpaceEvent.DeviceStatusChanged -> notification("device.statusChanged", JSONValue.encode(event.snapshot))
+        is PatternSpaceEvent.DisplayChanged -> notification("display.changed", JSONValue.encode(event.result))
+        is PatternSpaceEvent.ConnectionFailed -> null
+    }
+
+    private fun notification(method: String, params: JSONValue): ByteArray =
+        JSONValue.stringify(JSONRPCNotification(method, params).toJsonValue()).encodeToByteArray()
+
+    public companion object {
+        public const val DEFAULT_PORT: Int = 7878
+
+        /** DNS-SD type to advertise the server under. */
+        public const val SERVICE_TYPE: String = "_patternspace._tcp"
+
+        /** Every method this SDK routes, by namespace. A host can support fewer. */
+        public val routeManifest: Map<String, List<String>> get() = JSONRPCRoute.manifest
+
+        internal const val MAX_PENDING_HANDSHAKES = 16
+        private const val ACCEPT_RETRY_DELAY_MILLIS = 100L
     }
 }
 
-internal interface ClientSession {
-    fun send(bytes: ByteArray)
-    fun close()
-}
-
-private class SocketClientSession(private val socket: Socket) : ClientSession, AutoCloseable {
-    val isClosed: Boolean get() = socket.isClosed
-    private var windowStartMillis: Long = 0
-    private var requestsInWindow: Int = 0
-
-    fun allowTextRequest(nowMillis: Long): Boolean {
-        if (windowStartMillis == 0L || nowMillis - windowStartMillis >= 1_000L) {
-            windowStartMillis = nowMillis
-            requestsInWindow = 0
-        }
-        requestsInWindow += 1
-        return requestsInWindow <= 60
-    }
-
-    fun receiveAvailable(maxBytes: Int = 65_536): ByteArray? {
-        val buffer = ByteArray(maxBytes)
-        val count = runCatching { socket.getInputStream().read(buffer) }.getOrNull() ?: return null
-        return if (count < 0) null else buffer.copyOf(count)
-    }
-
-    override fun send(bytes: ByteArray) {
-        synchronized(socket) {
-            runCatching {
-                socket.getOutputStream().write(bytes)
-                socket.getOutputStream().flush()
-            }.onFailure {
-                close()
-            }
-        }
-    }
-
-    override fun close() {
-        runCatching { socket.close() }
+private fun ServerSocket.closeQuietly() {
+    try {
+        close()
+    } catch (_: IOException) {
+        // Closed all the same.
     }
 }
-
-private operator fun ByteArray.plus(other: ByteArray): ByteArray {
-    val out = copyOf(size + other.size)
-    other.copyInto(out, size)
-    return out
-}
-
-private const val DEFAULT_PORT = 7878
-private const val ACCEPT_RETRY_DELAY_MILLIS = 100L

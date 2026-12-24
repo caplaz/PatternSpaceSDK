@@ -1,0 +1,27 @@
+{
+  "authenticated" : true,
+  "bitDepth" : 10,
+  "colorFormat" : "RGB",
+  "currentPatternId" : "p",
+  "hdrMode" : "SDR",
+  "name" : "TV",
+  "output" : {
+    "blankPending" : true,
+    "blankRequester" : "colourSpace",
+    "blanked" : "remote",
+    "epoch" : "epoch-1",
+    "failure" : "outputUnknown",
+    "idleBlankSeconds" : 300,
+    "owner" : "jsonClient",
+    "ownerConnected" : true,
+    "revision" : 9007199254740993
+  },
+  "outputRange" : "full",
+  "protocolVersion" : "1.4",
+  "refreshRate" : 60,
+  "resolution" : {
+    "height" : 2160,
+    "width" : 3840
+  },
+  "sourceActive" : true
+}

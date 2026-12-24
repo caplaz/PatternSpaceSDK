@@ -1,0 +1,18 @@
+{
+  "-32002" : "Pattern not found",
+  "-32003" : "Display error",
+  "-32004" : "Invalid bit depth",
+  "-32005" : "Source not active",
+  "-32006" : "Rate limit exceeded",
+  "-32007" : "Display not found",
+  "-32008" : "Peak White out of range",
+  "-32009" : "Not authorized",
+  "-32011" : "Display selection mismatch",
+  "-32012" : "Output color preset unsupported",
+  "-32013" : "Output not confirmed",
+  "-32600" : "Invalid request",
+  "-32601" : "Method not found",
+  "-32602" : "Invalid params",
+  "-32603" : "Internal error",
+  "-32700" : "Parse error"
+}

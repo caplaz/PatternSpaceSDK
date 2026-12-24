@@ -1,0 +1,36 @@
+{
+  "bitDepth" : 10,
+  "calibrationLUT" : {
+    "blockedReason" : "hdr",
+    "checksum" : "abc",
+    "name" : "Rec.709",
+    "sdiOutput" : "active",
+    "state" : "blocked"
+  },
+  "colorFormat" : "RGB",
+  "currentPatternId" : "p",
+  "hdrMode" : "SDR",
+  "name" : "TV",
+  "output" : {
+    "blankPending" : true,
+    "blankRequester" : "colourSpace",
+    "blanked" : "remote",
+    "epoch" : "epoch-1",
+    "failure" : "outputUnknown",
+    "idleBlankSeconds" : 300,
+    "owner" : "jsonClient",
+    "ownerConnected" : true,
+    "revision" : 9007199254740993
+  },
+  "outputRange" : "full",
+  "panelChange" : {
+    "from" : "sdr",
+    "to" : "hdr10"
+  },
+  "refreshRate" : 60,
+  "resolution" : {
+    "height" : 2160,
+    "width" : 3840
+  },
+  "sourceActive" : true
+}

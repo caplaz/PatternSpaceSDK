@@ -1,0 +1,9 @@
+{
+  "calibrationLUT" : {
+    "blockedReason" : "hdr",
+    "checksum" : "abc",
+    "name" : "Rec.709",
+    "sdiOutput" : "active",
+    "state" : "blocked"
+  }
+}
