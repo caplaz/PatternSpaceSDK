@@ -21,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.net.ServerSocket
 import java.net.SocketTimeoutException
 import java.util.concurrent.CopyOnWriteArrayList
@@ -176,7 +177,11 @@ class PatternSpaceClientTest {
             val events = EventRecorder(client)
             client.connect()
             poll("the connection is ready") { events.markers.size == 1 }
-            attack.forEach { server.send(it, 0) }
+            try {
+                attack.forEach { server.send(it, 0) }
+            } catch (_: IOException) {
+                // The client may close before everything is written.
+            }
             poll("the failure is reported") { events.failures.size == 1 }
             client.disconnect()
         }

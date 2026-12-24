@@ -187,6 +187,7 @@ internal class ManualTimer : DeadlineTimer {
 
     private val entries = mutableListOf<Entry>()
     private var now = 0L
+    val scheduledCount: Int get() = synchronized(this) { entries.size }
 
     override fun schedule(delayMillis: Long, action: () -> Unit): () -> Unit {
         val entry = synchronized(this) { Entry(now + delayMillis, action).also { entries += it } }

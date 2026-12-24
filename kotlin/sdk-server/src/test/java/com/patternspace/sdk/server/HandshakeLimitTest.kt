@@ -15,11 +15,15 @@ class HandshakeLimitTest {
     private fun open() = RawClient(live.port)
     private fun awaitPending(count: Int) = await("$count pending handshakes") { live.server.pendingHandshakes == count }
 
+    /** A connection counts as pending just before its deadline is scheduled. */
+    private fun awaitDeadlines(count: Int) = await("$count deadlines") { timer.scheduledCount == count }
+
     @Test fun idleSocketsDoNotBlockARealClient() {
         val idle = List(100) { open() }
         await("the limit is reached") { idle.count { it.isClosedByServer() } == 84 }
         assertEquals(16, live.server.pendingHandshakes)
 
+        awaitDeadlines(16)
         timer.advance(5_000)
         awaitPending(0)
         live.client()
@@ -28,6 +32,7 @@ class HandshakeLimitTest {
     @Test fun slowHeaderIsClosedAfter5SecondsInTotal() {
         val client = open()
         awaitPending(1)
+        awaitDeadlines(1)
         repeat(4) {
             client.send("G")
             timer.advance(1_000)
