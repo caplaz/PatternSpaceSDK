@@ -4,15 +4,13 @@ PatternSpaceSDK handles local-network control messages for display calibration w
 
 ## Supported Versions
 
-| Version | Supported |
-| --- | --- |
-| 0.1.x | Yes |
+The latest release, for Swift and Kotlin alike.
 
 ## Reporting a Vulnerability
 
 Please report suspected vulnerabilities privately to the maintainers rather than opening a public issue. Include:
 
-- Affected version or commit
+- Affected language, and version or commit
 - Reproduction steps
 - Expected and actual behavior
 - Any proof-of-concept payloads
@@ -27,4 +25,4 @@ Please report suspected vulnerabilities privately to the maintainers rather than
 - HTTP upgrade headers are bounded.
 - JSON-RPC methods are explicitly allow-listed by the dispatcher.
 
-Use high-entropy per-device tokens and store them in a platform credential store such as Keychain.
+Use high-entropy per-device tokens and store them in the platform's credential store: Keychain on Apple platforms, or storage encrypted with an Android Keystore key.

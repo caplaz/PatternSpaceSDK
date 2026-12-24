@@ -26,9 +26,10 @@ CI runs the Swift tests when Swift code changes, the Kotlin tests when Kotlin co
 - Validate all network input before decoding or dispatch.
 - Keep protocol parsing deterministic and bounded.
 - Add or update tests for behavior changes.
-- Prefer Swift Testing for new tests.
+- Make every change to the API or the protocol in both languages, with tests of the same name.
+- Show both languages in the documentation. `Documentation/Swift.md` and `Documentation/Kotlin.md` have the same sections.
+- Use Swift Testing in Swift and JUnit 4 in Kotlin for new tests.
 - Do not commit secrets, tokens, certificates, or generated build output.
-
 - Kotlin modules must not import `android.*` or `androidx.*`, and every public declaration must be marked `public`.
 
 ## Releases

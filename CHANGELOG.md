@@ -13,10 +13,11 @@ The next final version is `2.0.0`, for Swift and Kotlin together.
 
 ### Added
 - `PlatformName.android`.
-- Kotlin SDK in `kotlin/`, for JVM and Android: `sdk-core`, `sdk-server` and `sdk-client`, published to GitHub Packages as `com.caplaz.patternspace`. It covers protocol `1.4` like the Swift SDK. See [Kotlin](README.md#kotlin) for the differences.
+- Kotlin SDK in `kotlin/`, for JVM and Android: `sdk-core`, `sdk-server` and `sdk-client`, published to GitHub Packages as `com.caplaz.patternspace`. It covers protocol `1.4` like the Swift SDK. See the [Kotlin guide](Documentation/Kotlin.md).
 - Tests that hold the languages together: shared message fixtures, a check that every Swift test exists in Kotlin, and `Tools/interop.sh`, which runs each client against the other language's server.
 
 ### Changed
+- The README covers both languages. The longer Swift examples moved to the [Swift guide](Documentation/Swift.md), which has a Kotlin counterpart.
 - The Swift code moved to `swift/`. `Package.swift` stays at the root, and products and modules keep their names.
 
 ### Kotlin changes since `2.0.0-alpha.1`
