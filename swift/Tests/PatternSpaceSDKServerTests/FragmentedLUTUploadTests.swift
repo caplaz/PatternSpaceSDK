@@ -48,7 +48,8 @@ struct FragmentedLUTUploadTests {
             log.add(event)
             if case .ready = event { events.yield(true) } else { events.yield(false) }
         }
-        try server.start(port: port, deviceName: "PatternSpaceSDK fragmented upload")
+        // These tests run at the same time, and one name for all makes their listeners restart.
+        try server.start(port: port, deviceName: "PatternSpaceSDK fragmented upload \(port)")
         defer { server.stop() }
         let bindTimeout = Task {
             try await Task.sleep(for: .seconds(5))
