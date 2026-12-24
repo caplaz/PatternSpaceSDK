@@ -37,8 +37,8 @@ jobs:
     name: Swift test
     needs: changes
     if: needs.changes.outputs.swift == 'true'
-    # The toolchain the apps are built with.
-    runs-on: xcode-27
+    # GitHub often has no Apple silicon runner free; Intel runners are a separate pool.
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
