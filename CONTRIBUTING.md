@@ -7,9 +7,12 @@ Thanks for helping improve PatternSpaceSDK.
 ```bash
 swift test
 swift build
+cd kotlin && ./gradlew build   # needs JDK 21
 ```
 
-The package has no third-party dependencies. Please keep it that way unless the dependency materially improves safety or interoperability and is discussed first.
+Swift code is in `swift/`, Kotlin code in `kotlin/`. `Package.swift` must stay at the root for Swift Package Manager.
+
+The Swift package has no third-party dependencies. The Kotlin modules use only kotlinx-coroutines and kotlinx-serialization. Please keep it that way unless the dependency materially improves safety or interoperability and is discussed first.
 
 ## Code Guidelines
 
@@ -19,6 +22,20 @@ The package has no third-party dependencies. Please keep it that way unless the 
 - Add or update tests for behavior changes.
 - Prefer Swift Testing for new tests.
 - Do not commit secrets, tokens, certificates, or generated build output.
+
+- Kotlin modules must not import `android.*` or `androidx.*`, and every public declaration must be marked `public`.
+
+## Releases
+
+Swift and Kotlin share one version. A maintainer starts the **Publish release** workflow on `main` with the version. It tests both languages, publishes the Kotlin packages, checks them from a separate project and creates the version tag last. Do not create version tags by hand.
+
+A version number is used once. If a run fails after publishing something, it creates no version tag and lists what reached the registry. Then:
+
+1. Delete the listed package versions on GitHub.
+2. Name the version as withdrawn in the changelog.
+3. Release the next number. The `reserved/<version>` tag stays, so the old number cannot be used again.
+
+If only the last job failed, rerun that job.
 
 ## Pull Requests
 

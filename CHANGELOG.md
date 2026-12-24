@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- Kotlin SDK preview in `kotlin/`, for JVM and Android hosts: `com.caplaz.patternspace:sdk-core` (models and JSON-RPC) and `com.caplaz.patternspace:sdk-server`. It will be published to GitHub Packages. It is behind the Swift SDK: it speaks protocol `1.1` and reports SDK `0.4.1`, has no client, and does not reassemble WebSocket messages that a client splits into fragments.
+- The Kotlin server limits connections that have not finished the WebSocket handshake to 16 at once and 5 seconds each.
+
+### Changed
+- The Swift code moved to `swift/`. `Package.swift` stays at the root, and products and modules keep their names, so package users need no change.
+
 ## [1.6.0] - 2026-12-16
 
 ### Added

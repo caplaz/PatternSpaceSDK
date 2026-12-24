@@ -7,3 +7,12 @@ DerivedData/
 *.xcodeproj
 xcuserdata/
 *.xcuserstate
+
+# Kotlin
+.gradle/
+.kotlin/
+.idea/
+/kotlin/**/build/
+/Tools/kotlin-consumer/build/
+local.properties
+*.iml
