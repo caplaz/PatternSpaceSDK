@@ -61,6 +61,41 @@ import PatternSpaceSDKCore
         #expect(await !tcpConnects(port: port))
     }
 
+    /// Regression: a Bonjour name that is already taken used to stop the whole server.
+    @Test func takenServiceNameKeepsTheServerListening() async throws {
+        let port: UInt16 = 18_841
+        let name = "PatternSpaceSDK name \(UUID().uuidString.prefix(8))"
+        let first = makeServer()
+        first.noAutoRename = true
+        let firstEvents = events(of: first)
+        try first.start(port: 18_842, deviceName: name)
+        defer { first.stop() }
+        #expect(try await next(firstEvents).isReady)
+        // The name is taken once the system has announced it.
+        try await Task.sleep(for: .seconds(2))
+
+        let second = makeServer()
+        second.noAutoRename = true
+        let recorder = EventRecorder()
+        second.onListenerEvent = { recorder.append($0) }
+        try second.start(port: port, deviceName: name)
+        defer { second.stop() }
+
+        // Ready, then ready again under another name.
+        let deadline = ContinuousClock.now + .seconds(10)
+        while recorder.count < 2, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(recorder.count == 2)
+        #expect(recorder.allReady)
+        #expect(await tcpConnects(port: port))
+    }
+
+    @Test(arguments: [("Mac", "Mac (2)"), ("Mac (2)", "Mac (3)"), ("Mac (9)", "Mac (10)"), ("Mac (old)", "Mac (old) (2)")])
+    func eachConflictGivesTheNextName(taken: String, next: String) {
+        #expect(PatternSpaceServer.alternative(to: taken) == next)
+    }
+
     // MARK: - Helpers
 
     private func makeServer() -> PatternSpaceServer {
@@ -162,6 +197,8 @@ private final class EventRecorder: @unchecked Sendable {
         defer { lock.unlock() }
         return events.count
     }
+
+    var allReady: Bool { lock.withLock { events.allSatisfy(\.isReady) } }
 }
 
 private extension PatternSpaceServerListenerEvent {

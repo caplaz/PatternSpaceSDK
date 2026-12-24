@@ -66,6 +66,8 @@ class HandshakeLimitTest {
     @Test fun finishedHandshakeIsNotClosedByTheDeadline() {
         val client = live.client()
         awaitPending(0)
+        // The client can read the greeting before the server has cancelled that write's own deadline.
+        awaitDeadlines(0)
         timer.advance(60_000)
         assertFalse(client.isClosedByServer())
     }

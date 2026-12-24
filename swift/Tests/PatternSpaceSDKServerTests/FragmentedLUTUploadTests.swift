@@ -4,6 +4,29 @@ import PatternSpaceSDKCore
 @testable import PatternSpaceSDKServer
 import Testing
 
+private struct Received {
+    let data: Data?
+    let eof: Bool
+    let error: NWError?
+}
+
+private func receiveOnce(_ connection: NWConnection) async -> Received {
+    await withCheckedContinuation { continuation in
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { data, _, eof, error in
+            continuation.resume(returning: Received(data: data, eof: eof, error: error))
+        }
+    }
+}
+
+/// Every listener event, so a refused connection can name what the server reported.
+private final class ListenerLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var events: [String] = []
+
+    func add(_ event: PatternSpaceServerListenerEvent) { lock.withLock { events.append("\(event)") } }
+    var description: String { lock.withLock { events.joined(separator: ", ") } }
+}
+
 /// Exercise the actual frame boundary used by ColourSpace. A WebSocket client
 /// API would decide for itself where to split and when to send the ping.
 struct FragmentedLUTUploadTests {
@@ -20,27 +43,76 @@ struct FragmentedLUTUploadTests {
             )
         }
         let (ready, events) = AsyncStream<Bool>.makeStream()
+        let log = ListenerLog()
         server.onListenerEvent = { event in
+            log.add(event)
             if case .ready = event { events.yield(true) } else { events.yield(false) }
         }
-        try server.start(port: port, deviceName: "PatternSpaceSDK fragmented upload")
+        // These tests run at the same time, and one name for all makes their listeners restart.
+        try server.start(port: port, deviceName: "PatternSpaceSDK fragmented upload \(port)")
         defer { server.stop() }
-        let connection = NWConnection(
-            host: .ipv4(.loopback), port: try #require(NWEndpoint.Port(rawValue: port)), using: .tcp)
-        let timeout = Task {
+        let bindTimeout = Task {
             try await Task.sleep(for: .seconds(5))
             events.finish()
+        }
+        defer { bindTimeout.cancel() }
+        var iterator = ready.makeAsyncIterator()
+        try #require(await iterator.next() == true)
+        let connection = try await connect(to: try #require(NWEndpoint.Port(rawValue: port)), log: log)
+        let timeout = Task {
+            try await Task.sleep(for: .seconds(5))
             connection.cancel()
         }
         defer { timeout.cancel(); connection.cancel() }
-        var iterator = ready.makeAsyncIterator()
-        try #require(await iterator.next() == true)
-        connection.start(queue: .global())
         let upgrade = "GET /patternspace HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n"
             + "Upgrade: websocket\r\nConnection: Upgrade\r\n"
             + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n"
             + "Authorization: Bearer test-token\r\n\r\n"
         try await body(connection, delegate, Data(upgrade.utf8))
+    }
+
+    private func connect(to port: NWEndpoint.Port, log: ListenerLog) async throws -> NWConnection {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while true {
+            let connection = NWConnection(host: .ipv4(.loopback), port: port, using: .tcp)
+            let (states, continuation) = AsyncStream<NWConnection.State>.makeStream()
+            connection.stateUpdateHandler = { continuation.yield($0) }
+            connection.start(queue: .global())
+            for await state in states {
+                let refusal: NWError
+                switch state {
+                case .ready: return connection
+                case .waiting(let error), .failed(let error): refusal = error
+                default: continue
+                }
+                connection.cancel()
+                let retry = refusal == .posix(.ECONNREFUSED) && ContinuousClock.now < deadline
+                try #require(retry, """
+                    port \(port): \(refusal), listener: \(log.description), \
+                    open sockets: \(retry ? "" : openSockets(on: port))
+                    """)
+                break
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    /// What the system itself says about `port`, to tell a listener that never bound from one that refuses.
+    private func openSockets(on port: NWEndpoint.Port) -> String {
+        #if os(macOS)
+        let lsof = Process()
+        lsof.executableURL = URL(filePath: "/usr/sbin/lsof")
+        lsof.arguments = ["-nP", "-iTCP:\(port.rawValue)"]
+        let output = Pipe()
+        lsof.standardOutput = output
+        lsof.standardError = output
+        do { try lsof.run() } catch { return "\(error)" }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        lsof.waitUntilExit()
+        return data.isEmpty ? "none" : String(decoding: data, as: UTF8.self)
+        #else
+        return "unknown"
+        #endif
     }
 
     private func paddedHeader(_ upgrade: Data, size: Int) -> Data {
@@ -74,14 +146,11 @@ struct FragmentedLUTUploadTests {
             let header = paddedHeader(upgrade, size: 16_385)
             let input = terminated ? header : Data(header.dropLast(4)) + Data("aaaa".utf8)
             connection.send(content: input, completion: .idempotent)
-            let closed = await withCheckedContinuation { continuation in
-                connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { data, _, eof, error in
-                    // A local watchdog cancellation must never count as a remote close.
-                    let reset = error == .posix(.ECONNRESET)
-                    continuation.resume(returning: data?.isEmpty != false && (reset || (eof && error == nil)))
-                }
-            }
-            #expect(closed)
+            let received = await receiveOnce(connection)
+            // A local watchdog cancellation must never count as a remote close.
+            let reset = received.error == .posix(.ECONNRESET)
+            #expect(received.data?.isEmpty != false && (reset || (received.eof && received.error == nil)),
+                    "\(received), connection \(connection.state)")
         }
     }
 
@@ -202,12 +271,8 @@ struct FragmentedLUTUploadTests {
         }
 
         mutating func receive() async throws {
-            let chunk: Data? = await withCheckedContinuation { continuation in
-                connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { data, _, _, _ in
-                    continuation.resume(returning: data)
-                }
-            }
-            let bytes = try #require(chunk)
+            let received = await receiveOnce(connection)
+            let bytes = try #require(received.data, "\(received), connection \(connection.state)")
             try #require(!bytes.isEmpty && buffer.count + bytes.count <= 16_384)
             buffer.append(bytes)
         }
