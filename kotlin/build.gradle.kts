@@ -12,6 +12,7 @@ val sdkVersion = providers.gradleProperty("sdkVersion").getOrElse("0.0.0-local")
 val descriptions = mapOf(
     "sdk-core" to "Models, JSON-RPC envelopes and events for PatternSpace Link",
     "sdk-server" to "PatternSpace Link server for JVM and Android hosts",
+    "sdk-client" to "PatternSpace Link client for JVM and Android apps",
 )
 
 subprojects {
@@ -31,6 +32,8 @@ subprojects {
     extensions.configure<KotlinJvmProjectExtension> {
         explicitApi()
         compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
+        // The modules may use each other's internals. Apps that try get an error.
+        compilerOptions.optIn.add("com.patternspace.sdk.core.InternalPatternSpaceApi")
     }
     tasks.withType<JavaCompile>().configureEach { options.release.set(17) }
 

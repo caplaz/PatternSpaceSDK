@@ -1,8 +1,5 @@
-@file:OptIn(InternalPatternSpaceApi::class)
-
 package com.patternspace.sdk.server
 
-import com.patternspace.sdk.core.InternalPatternSpaceApi
 import com.patternspace.sdk.core.websocket.WebSocketFrame.Opcode
 import com.patternspace.sdk.server.RawClient.Companion.fragments
 import com.patternspace.sdk.server.RawClient.Companion.masked

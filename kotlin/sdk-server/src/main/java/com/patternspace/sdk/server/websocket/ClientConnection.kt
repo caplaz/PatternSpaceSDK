@@ -1,10 +1,10 @@
 package com.patternspace.sdk.server.websocket
 
-import com.patternspace.sdk.core.InternalPatternSpaceApi
 import com.patternspace.sdk.core.websocket.FrameDecodeResult
 import com.patternspace.sdk.core.websocket.WebSocketFrame
 import com.patternspace.sdk.core.websocket.WebSocketFrameBuffer
 import com.patternspace.sdk.core.websocket.WebSocketFrameCodec
+import com.patternspace.sdk.core.websocket.WebSocketHandshake
 import com.patternspace.sdk.core.websocket.WebSocketMessageAssembler
 import com.patternspace.sdk.server.DeadlineTimer
 import com.patternspace.sdk.server.OutputRequestContext
@@ -17,14 +17,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.Socket
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
 /** One accepted socket, from the HTTP header to its close. */
-@OptIn(InternalPatternSpaceApi::class)
 internal class ClientConnection(
     private val socket: Socket,
     private val upgradeHandler: WebSocketUpgradeHandler,
@@ -118,7 +116,7 @@ internal class ClientConnection(
 
     /** Returns true when the peer may become a client. */
     private suspend fun upgrade(input: BufferedInputStream): Boolean {
-        val request = readHeader(input) ?: return false
+        val request = WebSocketHandshake.readHeader(input) ?: return false
         upgradeHandler.healthResponse(request)?.let {
             finish(it, input)
             return false
@@ -133,24 +131,6 @@ internal class ClientConnection(
                 false
             }
         }
-    }
-
-    /** Null when the peer closed the connection or the header is too long. */
-    private fun readHeader(input: BufferedInputStream): ByteArray? {
-        val header = ByteArrayOutputStream()
-        var matched = 0
-        while (header.size() < MAX_HEADER_BYTES) {
-            val next = input.read()
-            if (next < 0) return null
-            header.write(next)
-            matched = when {
-                next == TERMINATOR[matched].code -> matched + 1
-                next == TERMINATOR[0].code -> 1
-                else -> 0
-            }
-            if (matched == TERMINATOR.length) return header.toByteArray()
-        }
-        return null
     }
 
     // Messages
@@ -239,9 +219,5 @@ internal class ClientConnection(
 
         /** More places for the requests that take content off the output, for when the host is slow. */
         const val RESERVED_FOR_STOP = 8
-
-        /** Includes the empty line at the end. */
-        const val MAX_HEADER_BYTES = 16_384
-        private const val TERMINATOR = "\r\n\r\n"
     }
 }

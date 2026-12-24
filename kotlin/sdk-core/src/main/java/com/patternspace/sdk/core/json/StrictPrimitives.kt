@@ -1,5 +1,6 @@
 package com.patternspace.sdk.core.json
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.serializer
@@ -10,6 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 // The library reads "10" as the number 10 and "true" as true. Swift refuses both, and so do these.
 // Every wire type file lists them in @file:UseSerializers.
 
+@OptIn(ExperimentalSerializationApi::class)
 internal abstract class Unquoted<T>(private val base: KSerializer<T>) : KSerializer<T> by base {
     override fun deserialize(decoder: Decoder): T {
         val json = decoder as? JsonDecoder ?: return base.deserialize(decoder)

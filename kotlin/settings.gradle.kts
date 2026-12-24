@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { mavenCentral() }
 }
 rootProject.name = "PatternSpaceSDK"
-include(":sdk-core", ":sdk-server")
+include(":sdk-core", ":sdk-server", ":sdk-client")

@@ -2,6 +2,7 @@ package com.patternspace.sdk.server.websocket
 
 import com.patternspace.sdk.core.json.JSONValue
 import com.patternspace.sdk.core.models.PatternSpaceHealth
+import com.patternspace.sdk.core.websocket.WebSocketHandshake
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.security.MessageDigest
@@ -17,7 +18,7 @@ internal class WebSocketUpgradeHandler(private val token: String?, val health: P
     /** Answers a plain read of the health path. Null for any other request, including upgrades on that path. */
     fun healthResponse(request: ByteArray): ByteArray? {
         val lines = lines(request) ?: return null
-        val headers = parseHeaders(lines)
+        val headers = WebSocketHandshake.parseHeaders(lines)
         if (lines.first() != "GET ${PatternSpaceHealth.PATH} HTTP/1.1" ||
             "upgrade" in headers || headers["connection"].containsUpgrade()
         ) {
@@ -42,7 +43,7 @@ internal class WebSocketUpgradeHandler(private val token: String?, val health: P
         val requestLine = lines.first().split(" ", limit = 3)
         if (requestLine.size != 3 || requestLine[0] != "GET" || requestLine[2] != "HTTP/1.1") return reject(BAD_REQUEST)
 
-        val headers = parseHeaders(lines)
+        val headers = WebSocketHandshake.parseHeaders(lines)
         val key = headers["sec-websocket-key"]
         if (headers["upgrade"]?.lowercase() != "websocket" ||
             !headers["connection"].containsUpgrade() ||
@@ -57,7 +58,7 @@ internal class WebSocketUpgradeHandler(private val token: String?, val health: P
                 "101 Switching Protocols",
                 "Upgrade" to "websocket",
                 "Connection" to "Upgrade",
-                "Sec-WebSocket-Accept" to acceptKey(key),
+                "Sec-WebSocket-Accept" to WebSocketHandshake.acceptKey(key),
             ),
         )
     }
@@ -68,11 +69,6 @@ internal class WebSocketUpgradeHandler(private val token: String?, val health: P
     } catch (_: CharacterCodingException) {
         null
     }
-
-    private fun parseHeaders(lines: List<String>): Map<String, String> = lines.drop(1).mapNotNull { line ->
-        val colon = line.indexOf(':')
-        if (colon < 0) null else line.take(colon).lowercase().trim(' ', '\t') to line.drop(colon + 1).trim(' ', '\t')
-    }.toMap()
 
     private fun String?.containsUpgrade() = this?.lowercase()?.contains("upgrade") == true
 
@@ -85,10 +81,6 @@ internal class WebSocketUpgradeHandler(private val token: String?, val health: P
 
     private fun isAuthorized(header: String?, token: String): Boolean =
         header != null && MessageDigest.isEqual("Bearer $token".encodeToByteArray(), header.encodeToByteArray())
-
-    private fun acceptKey(key: String): String = Base64.getEncoder().encodeToString(
-        MessageDigest.getInstance("SHA-1").digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encodeToByteArray()),
-    )
 
     private fun reject(status: String) = UpgradeResult.Reject(httpResponse(status))
 

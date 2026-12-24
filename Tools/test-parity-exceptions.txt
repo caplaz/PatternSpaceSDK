@@ -1,0 +1,2 @@
+# Swift tests that cannot exist in Kotlin, as "FooTests.name: reason".
+LiveDiscoveryTests.verifiedArrivalAndDeparture: the Kotlin SDK has no DNS-SD browser of its own; an app passes one in as ServiceBrowser and tests it on a device

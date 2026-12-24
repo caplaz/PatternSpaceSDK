@@ -1,8 +1,5 @@
-@file:OptIn(InternalPatternSpaceApi::class)
-
 package com.patternspace.sdk.core.websocket
 
-import com.patternspace.sdk.core.InternalPatternSpaceApi
 import com.patternspace.sdk.core.websocket.WebSocketFrame.Opcode
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

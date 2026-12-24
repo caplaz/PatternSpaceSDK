@@ -1,8 +1,5 @@
-@file:OptIn(InternalPatternSpaceApi::class)
-
 package com.patternspace.sdk.server
 
-import com.patternspace.sdk.core.InternalPatternSpaceApi
 import com.patternspace.sdk.core.json.JSONValue
 import com.patternspace.sdk.core.models.PlatformName
 import com.patternspace.sdk.core.websocket.FrameDecodeResult
