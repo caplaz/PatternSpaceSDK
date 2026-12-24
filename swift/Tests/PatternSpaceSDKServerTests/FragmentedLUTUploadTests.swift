@@ -4,6 +4,20 @@ import PatternSpaceSDKCore
 @testable import PatternSpaceSDKServer
 import Testing
 
+private struct Received {
+    let data: Data?
+    let eof: Bool
+    let error: NWError?
+}
+
+private func receiveOnce(_ connection: NWConnection) async -> Received {
+    await withCheckedContinuation { continuation in
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { data, _, eof, error in
+            continuation.resume(returning: Received(data: data, eof: eof, error: error))
+        }
+    }
+}
+
 /// Exercise the actual frame boundary used by ColourSpace. A WebSocket client
 /// API would decide for itself where to split and when to send the ping.
 struct FragmentedLUTUploadTests {
@@ -74,14 +88,11 @@ struct FragmentedLUTUploadTests {
             let header = paddedHeader(upgrade, size: 16_385)
             let input = terminated ? header : Data(header.dropLast(4)) + Data("aaaa".utf8)
             connection.send(content: input, completion: .idempotent)
-            let closed = await withCheckedContinuation { continuation in
-                connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { data, _, eof, error in
-                    // A local watchdog cancellation must never count as a remote close.
-                    let reset = error == .posix(.ECONNRESET)
-                    continuation.resume(returning: data?.isEmpty != false && (reset || (eof && error == nil)))
-                }
-            }
-            #expect(closed)
+            let received = await receiveOnce(connection)
+            // A local watchdog cancellation must never count as a remote close.
+            let reset = received.error == .posix(.ECONNRESET)
+            #expect(received.data?.isEmpty != false && (reset || (received.eof && received.error == nil)),
+                    "\(received), connection \(connection.state)")
         }
     }
 
@@ -202,12 +213,8 @@ struct FragmentedLUTUploadTests {
         }
 
         mutating func receive() async throws {
-            let chunk: Data? = await withCheckedContinuation { continuation in
-                connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { data, _, _, _ in
-                    continuation.resume(returning: data)
-                }
-            }
-            let bytes = try #require(chunk)
+            let received = await receiveOnce(connection)
+            let bytes = try #require(received.data, "\(received), connection \(connection.state)")
             try #require(!bytes.isEmpty && buffer.count + bytes.count <= 16_384)
             buffer.append(bytes)
         }
