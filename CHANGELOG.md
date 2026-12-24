@@ -22,6 +22,7 @@ The next final version is `2.0.0`, for Swift and Kotlin together.
 
 ### Fixed
 - The Swift server no longer stops listening when another device on the network has the same Bonjour name. It listens again as "Name (2)" and reports `.ready` again.
+- The Swift client always closes its connection. Before, a client that disconnected in the moment the host accepted it could stay connected until the app quit. `disconnect()` now takes half a second to reach a host that has not sent anything yet.
 
 ### Kotlin changes since `2.0.0-alpha.1`
 - The alpha had no client, spoke protocol `1.1` and did not reassemble fragmented messages. All three are fixed.

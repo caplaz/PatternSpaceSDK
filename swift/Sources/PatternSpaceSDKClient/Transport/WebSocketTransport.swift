@@ -64,9 +64,16 @@ final class WebSocketTransport: @unchecked Sendable {
         case urlSession(URLSessionWebSocketTask)
         case native(NWConnection)
 
-        func cancel() {
+        /// Cancelled just as it reads the host's reply to the connection request, URLSession loses the
+        /// socket: it stays open until the app quits, and the host keeps the client. So a task that has
+        /// received nothing yet gets a moment to finish connecting first.
+        func cancel(hasReceived: Bool) {
             switch self {
-            case .urlSession(let task): task.cancel(with: .normalClosure, reason: nil)
+            case .urlSession(let task) where hasReceived: task.cancel(with: .normalClosure, reason: nil)
+            case .urlSession(let task):
+                DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) {
+                    task.cancel(with: .normalClosure, reason: nil)
+                }
             case .native(let connection): connection.cancel()
             }
         }
@@ -78,6 +85,7 @@ final class WebSocketTransport: @unchecked Sendable {
     private var connectionEpoch: UInt64 = 0
     private var socket: Socket?
     private var socketTag: UInt64 = 0
+    private var hasReceived = false
 
     init(receiveCompletionHook: ReceiveCompletionHook? = nil) {
         self.receiveCompletionHook = receiveCompletionHook
@@ -89,6 +97,7 @@ final class WebSocketTransport: @unchecked Sendable {
             endCurrentSocket(.replaced)
             connectionEpoch &+= 1
             socketTag = tag
+            hasReceived = false
             if case .hostPort = endpoint {
                 openWebSocket(to: endpoint, token: token, epoch: connectionEpoch)
             } else {
@@ -241,6 +250,7 @@ final class WebSocketTransport: @unchecked Sendable {
         guard epoch == connectionEpoch, let socket else { return }
         switch completion.outcome {
         case .message(let data):
+            hasReceived = true
             if !data.isEmpty {
                 onMessage?(data)
             }
@@ -266,7 +276,7 @@ final class WebSocketTransport: @unchecked Sendable {
         let generation = connectionEpoch
         connectionEpoch &+= 1
         self.socket = nil
-        socket.cancel()
+        socket.cancel(hasReceived: hasReceived)
         onDisconnect?(Disconnect(generation: generation, tag: socketTag, reason: reason))
     }
 
