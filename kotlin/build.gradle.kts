@@ -32,6 +32,8 @@ subprojects {
     extensions.configure<KotlinJvmProjectExtension> {
         explicitApi()
         compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
+        // Also refuse library calls that Java 17 does not have.
+        compilerOptions.freeCompilerArgs.add("-Xjdk-release=17")
         // The modules may use each other's internals. Apps that try get an error.
         compilerOptions.optIn.add("com.patternspace.sdk.core.InternalPatternSpaceApi")
     }

@@ -30,16 +30,39 @@ import java.util.concurrent.CopyOnWriteArrayList
 class PatternSpaceClientTest {
     private fun quick(openMillis: Long = 5_000, callMillis: Long = 30_000) = WebSocketTransport(ClientTimeouts(openMillis, callMillis))
 
-    @Test fun droppedConnectionFailsPendingCallsOnce() = runBlocking {
+    @Test fun droppedConnectionFailsPendingCallsOnce() = pendingCallsFail { it.closeClient(0) }
+
+    @Test fun resetConnectionFailsPendingCallsWithTheSameError() = pendingCallsFail { it.resetClient(0) }
+
+    @Test fun protocolErrorFailsPendingCallsWithTheSameError() =
+        pendingCallsFail { it.send(WebSocketFrame(WebSocketFrame.Opcode.BINARY, byteArrayOf(1)), 0) }
+
+    private fun pendingCallsFail(cause: (TestWebSocketServer) -> Unit) = runBlocking {
         supervisorScope {
             TestWebSocketServer().use { server ->
                 val client = makeClient(server)
                 client.connect()
                 val calls = List(3) { async { client.device.status() } }
                 poll("the calls are sent") { server.requestIDs(0).size == 3 }
-                server.closeClient(0)
-                calls.forEach { call -> failure<Exception> { call.await() } }
+                cause(server)
+                for (call in calls) assertEquals(PatternSpaceClientError.Disconnected, failure<Exception> { call.await() })
                 assertEquals(0, client.session.pendingCount)
+                client.disconnect()
+            }
+        }
+    }
+
+    @Test fun onlyTheUnansweredCallTimesOut() = runBlocking {
+        supervisorScope {
+            TestWebSocketServer().use { server ->
+                val client = makeClient(server, quick(callMillis = 1_000))
+                client.connect()
+                val first = async { client.device.status() }
+                poll("the first call is sent") { server.requestIDs(0).size == 1 }
+                delay(500)
+                val second = async { client.device.info() }
+                assertEquals(PatternSpaceClientError.TimedOut("device.status"), failure<Exception> { first.await() })
+                assertEquals(PatternSpaceClientError.Disconnected, failure<Exception> { second.await() })
                 client.disconnect()
             }
         }

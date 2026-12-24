@@ -162,6 +162,12 @@ class TestWebSocketServer(private val answersUpgrade: Boolean = true, private va
 
     fun closeClient(index: Int) = clients[index].socket.close()
 
+    /** Ends the connection with a TCP reset, as a lost network does. */
+    fun resetClient(index: Int) = clients[index].socket.run {
+        setSoLinger(true, 0)
+        close()
+    }
+
     override fun close() {
         listener.close()
         sockets.forEach { it.close() }

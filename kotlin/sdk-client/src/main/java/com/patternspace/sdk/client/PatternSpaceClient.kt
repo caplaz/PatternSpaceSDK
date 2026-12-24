@@ -81,7 +81,9 @@ public class PatternSpaceClient internal constructor(
         transport.onMessage = session::receive
         transport.onDisconnect = { disconnect ->
             val error = (disconnect.reason as? EndReason.Failed)?.error
-            session.connectionEnded(disconnect.generation, error ?: PatternSpaceClientError.Disconnected)
+            // Callers handle one error for every way a connection ends. The event below has the cause.
+            val forCalls = error as? PatternSpaceClientError.ConnectionRefused ?: PatternSpaceClientError.Disconnected
+            session.connectionEnded(disconnect.generation, forCalls)
             if (disconnect.reason is EndReason.Failed) handleFailure(disconnect.tag, error ?: PatternSpaceClientError.Disconnected)
         }
     }

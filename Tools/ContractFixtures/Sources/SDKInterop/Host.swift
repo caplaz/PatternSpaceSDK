@@ -84,7 +84,8 @@ final class Host: PatternSpaceServerDelegate, @unchecked Sendable {
 
     func commitLUTUpload(_ params: CommitLUTUploadParams, context: OutputRequestContext) async throws -> CalibrationLUTStatusResult {
         let hash = LUTUploadEncoding.sha256Hex(lock.withLock { upload })
-        try expect(hash == params.sha256 && params.uploadId == "upload" && params.apply == true, "the LUT arrived damaged")
+        let expected = LUTUploadEncoding.sha256Hex(try LUTUploadEncoding.payload(rgb: cube, size: 17))
+        try expect(hash == expected && hash == params.sha256 && params.uploadId == "upload" && params.apply == true, "the LUT arrived damaged")
         return CalibrationLUTStatusResult(calibrationLUT: CalibrationLUTStatus(state: "active", name: params.name, checksum: hash, blockedReason: nil))
     }
 }

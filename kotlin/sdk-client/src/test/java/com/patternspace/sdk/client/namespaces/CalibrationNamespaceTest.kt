@@ -187,7 +187,8 @@ class CalibrationNamespaceTest {
         withHost({ null }) { host, client ->
             server = host
             host.responder = dropsAtFirstChunk
-            failure<Exception> { client.calibration.uploadLUT(17, ramp(), name = null, apply = true) }
+            val error = failure<PatternSpaceClientError> { client.calibration.uploadLUT(17, ramp(), name = null, apply = true) }
+            assertEquals(PatternSpaceClientError.Disconnected, error)
             poll("the client is connected again") { host.connectionCount == 2 }
             assertEquals(emptyList<String>(), host.methods(1))
             client.calibration.uploadLUT(17, ramp(), name = null, apply = true)

@@ -81,7 +81,8 @@ private class InteropHost : MockDelegate() {
 
     override suspend fun commitLUTUpload(params: CommitLUTUploadParams, context: OutputRequestContext): CalibrationLUTStatusResult {
         val hash = LUTUploadEncoding.sha256Hex(lutUploadBytes)
-        expect(hash == params.sha256 && params.uploadId == "upload-1" && params.apply == true, "the LUT arrived damaged")
+        val expected = LUTUploadEncoding.sha256Hex(LUTUploadEncoding.payload(cube, 17))
+        expect(hash == expected && hash == params.sha256 && params.uploadId == "upload-1" && params.apply == true, "the LUT arrived damaged")
         return CalibrationLUTStatusResult(CalibrationLUTStatus(state = "active", name = params.name, checksum = hash))
     }
 }

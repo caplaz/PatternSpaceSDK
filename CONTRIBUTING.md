@@ -31,7 +31,7 @@ The Swift package has no third-party dependencies. The Kotlin modules use only k
 
 ## Releases
 
-Swift and Kotlin share one version. A maintainer starts the **Publish release** workflow on `main` with the version. It tests both languages, publishes the Kotlin packages, checks them from a separate project and creates the version tag last. Do not create version tags by hand.
+Swift and Kotlin share one version. Before a final version, set `sdkVersion` in both `ProtocolMetadata` files to it and regenerate the fixtures; the workflow refuses the release otherwise. A maintainer starts the **Publish release** workflow on `main` with the version. It tests both languages, publishes the Kotlin packages, checks them from a separate project and creates the version tag last. Do not create version tags by hand.
 
 A version number is used once. If a run fails after publishing something, it creates no version tag and lists what reached the registry. Then:
 

@@ -113,7 +113,7 @@ internal class JSONRPCSession(private val transport: WebSocketTransport) {
     }
 
     /** Fails the calls that were sent on a connection that ended. Others are not touched. */
-    fun connectionEnded(generation: Long, error: Exception) {
+    fun connectionEnded(generation: Long, error: PatternSpaceClientError) {
         val failed = synchronized(this) {
             lastEndedGeneration = maxOf(lastEndedGeneration, generation)
             pending.values.filter { it.generation == generation }

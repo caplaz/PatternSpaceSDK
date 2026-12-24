@@ -530,7 +530,7 @@ See [Signal transparency](Documentation/SignalTransparency.md) for the schema, b
 
 ## Kotlin
 
-`kotlin/` contains the same SDK for JVM and Android apps. It speaks protocol `1.4`, and every Swift test has a Kotlin test of the same name.
+`kotlin/` contains the same SDK for JVM and Android apps. It speaks protocol `1.4`, and has a Kotlin test for every Swift test except the [listed exceptions](Tools/test-parity-exceptions.txt).
 
 | Package | Purpose |
 | --- | --- |
@@ -560,8 +560,8 @@ client.disconnect()
 [Main.kt](Tools/kotlin-consumer/src/main/kotlin/Main.kt) shows a complete host and client. Differences from Swift:
 
 - The SDK does not contain a DNS-SD browser or advertiser, because the JVM has none. On Android, implement `ServiceBrowser` with `NsdManager` and pass it to `PatternSpaceDiscovery`; to advertise a server, register `PatternSpaceServer.SERVICE_TYPE` with its `serviceAttributes`.
+- When a connection ends, waiting calls always fail with a `PatternSpaceClientError`: `Disconnected`, or `ConnectionRefused` with HTTP status 401 when the token is wrong. The `ConnectionFailed` event has the cause. Swift passes the system error to the calls.
 - A call that gets no answer within 30 seconds fails with `PatternSpaceClientError.TimedOut`.
-- `ConnectionFailed` carries `PatternSpaceClientError.ConnectionRefused` with HTTP status 401 when the token is wrong.
 
 Releases are published to GitHub Packages. GitHub asks for a token even to download a public package: create a [classic personal access token](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry) with the `read:packages` scope and keep it in `~/.gradle/gradle.properties`, never in your project.
 

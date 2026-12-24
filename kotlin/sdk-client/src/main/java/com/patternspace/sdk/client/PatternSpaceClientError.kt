@@ -2,7 +2,7 @@ package com.patternspace.sdk.client
 
 /** Errors of [PatternSpaceClient] itself. Errors the host reports are `PSDispatchError`s. */
 public sealed class PatternSpaceClientError(override val message: String) : Exception(message) {
-    /** There is no connection, or it closed while the call was waiting. */
+    /** There is no connection, or it ended for any reason while the call was waiting. */
     public data object Disconnected : PatternSpaceClientError("The server closed the connection") {
         private fun readResolve(): Any = Disconnected
     }
