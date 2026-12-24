@@ -2,7 +2,7 @@ package com.patternspace.sdk.core.json
 
 public sealed class JSONRPCId {
     public data class StringId(val value: String) : JSONRPCId()
-    public data class IntegerId(val value: Int) : JSONRPCId()
+    public data class IntegerId(val value: Long) : JSONRPCId()
 
     public fun toJsonValue(): JSONValue = when (this) {
         is StringId -> JSONValue.StringValue(value)
@@ -23,7 +23,20 @@ public data class IncomingRequest(
     val id: JSONRPCId,
     val method: String,
     val params: JSONValue?,
-)
+) {
+    public companion object {
+        /** Null unless `jsonrpc`, `method` and a string or integer `id` are all there. */
+        public fun from(value: JSONValue): IncomingRequest? {
+            val members = value.objectValue ?: return null
+            return IncomingRequest(
+                jsonrpc = members["jsonrpc"]?.stringValue ?: return null,
+                id = JSONRPCId.from(members["id"]) ?: return null,
+                method = members["method"]?.stringValue ?: return null,
+                params = members["params"]?.takeIf { it != JSONValue.Null },
+            )
+        }
+    }
+}
 
 public data class JSONRPCSuccessResponse(val id: JSONRPCId, val result: JSONValue) {
     public fun toJsonValue(): JSONValue = jsonObjectOf(

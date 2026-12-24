@@ -1,383 +1,257 @@
 package com.patternspace.sdk.server.dispatch
 
 import com.patternspace.sdk.core.json.JSONValue
-import com.patternspace.sdk.core.json.PSDispatchError
 import com.patternspace.sdk.core.json.PSErrorCode
-import com.patternspace.sdk.core.json.jsonObjectOf
 import com.patternspace.sdk.core.models.BitDepth
-import com.patternspace.sdk.core.models.AppMetadata
-import com.patternspace.sdk.core.models.CapabilitiesResult
-import com.patternspace.sdk.core.models.CapabilityFeatures
-import com.patternspace.sdk.core.models.ColorInputEncoding
-import com.patternspace.sdk.core.models.ColorManagementImplementationStatus
-import com.patternspace.sdk.core.models.ColorManagementMode
-import com.patternspace.sdk.core.models.ColorManagementModeEntry
-import com.patternspace.sdk.core.models.ColorManagementModeList
-import com.patternspace.sdk.core.models.ColorManagementScope
-import com.patternspace.sdk.core.models.DeviceInfo
-import com.patternspace.sdk.core.models.DeviceStatus
-import com.patternspace.sdk.core.models.DisplayConnectionKind
-import com.patternspace.sdk.core.models.DisplayEntry
-import com.patternspace.sdk.core.models.DisplayListResult
-import com.patternspace.sdk.core.models.OutputColorPreset
+import com.patternspace.sdk.core.models.GetOutputColorPresetParams
 import com.patternspace.sdk.core.models.OutputColorPresetId
-import com.patternspace.sdk.core.models.OutputColorPresetList
+import com.patternspace.sdk.core.models.OutputColorPresetImplementationStatus
 import com.patternspace.sdk.core.models.PSColor
-import com.patternspace.sdk.core.models.PatchParams
-import com.patternspace.sdk.core.models.PatternInfo
-import com.patternspace.sdk.core.models.PeakWhiteRange
-import com.patternspace.sdk.core.models.PlatformName
-import com.patternspace.sdk.core.models.Resolution
-import com.patternspace.sdk.core.models.SetColorManagementModeParams
-import com.patternspace.sdk.core.models.SetColorManagementModeResult
-import com.patternspace.sdk.core.models.SetOutputColorPresetParams
-import com.patternspace.sdk.core.models.SetOutputColorPresetResult
 import com.patternspace.sdk.core.models.SetPeakWhiteParams
-import com.patternspace.sdk.server.PatternSpaceServerDelegate
-import kotlinx.coroutines.test.runTest
+import com.patternspace.sdk.server.MinimalDelegate
+import com.patternspace.sdk.server.MockDelegate
+import com.patternspace.sdk.server.PatternSpaceServer
+import com.patternspace.sdk.server.dispatch
+import com.patternspace.sdk.server.errorCode
+import com.patternspace.sdk.server.errorReason
+import com.patternspace.sdk.server.get
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class JSONRPCDispatcherTest {
-    private fun request(method: String, params: String = "{}"): ByteArray =
-        """{"jsonrpc":"2.0","id":"1","method":"$method","params":$params}""".encodeToByteArray()
+    private val mock = MockDelegate()
+    private val inactive = MockDelegate().also { it.isSourceActive = false }
 
-    private fun response(bytes: ByteArray): Map<String, JSONValue> = JSONValue.parse(bytes).objectValue!!
+    private fun assertSucceeds(answer: JSONValue) = assertNotNull(answer.toString(), answer["result"])
 
-    @Test fun patternDisplayCallsDelegate() = runTest {
-        val mock = MockDelegate()
-        val obj = response(JSONRPCDispatcher(mock).dispatch(request("pattern.display", """{"patternId":"Color-One-Red"}""")))
-        assertNotNull(obj["result"])
+    @Test fun patternDisplayCallsDelegate() {
+        assertSucceeds(dispatch(mock, "pattern.display", """{"patternId":"Color-One-Red"}"""))
         assertEquals("Color-One-Red", mock.displayedPatternId)
     }
 
-    @Test fun patternDisplayReturnsErrorWhenSourceInactive() = runTest {
-        val mock = MockDelegate().also { it.active = false }
-        val obj = response(JSONRPCDispatcher(mock).dispatch(request("pattern.display", """{"patternId":"Color-One-Red"}""")))
-        assertEquals(-32005, obj["error"]?.objectValue?.get("code")?.intValue)
-    }
+    @Test fun patternDisplayReturnsErrorWhenSourceInactive() =
+        assertEquals(-32005, dispatch(inactive, "pattern.display", """{"patternId":"Color-One-Red"}""").errorCode)
 
-    @Test fun displayColorWithSizeMapsToCenteredPatch() = runTest {
-        val mock = MockDelegate()
-        val obj = response(
-            JSONRPCDispatcher(mock).dispatch(
-                request("pattern.displayColor", """{"r":1.0,"g":0.0,"b":0.0,"bitDepth":10,"size":10}"""),
-            ),
-        )
+    @Test fun displayColorValidatesRange() =
+        assertEquals(-32602, dispatch(mock, "pattern.displayColor", """{"r":2.0,"g":0.0,"b":0.0,"bitDepth":10}""").errorCode)
 
-        assertNotNull(obj["result"])
+    @Test fun displayColorWithSizeMapsToCenteredPatch() {
+        assertSucceeds(dispatch(mock, "pattern.displayColor", """{"r":1.0,"g":0.0,"b":0.0,"bitDepth":10,"size":10}"""))
         val patch = mock.displayedPatch!!
         assertEquals(PSColor(0.0, 0.0, 0.0), patch.background)
-        assertEquals(1, patch.rectangles.size)
-        assertEquals(0.341886, patch.rectangles[0].x, 0.0001)
+        val rectangle = patch.rectangles.single()
+        assertEquals(PSColor(1.0, 0.0, 0.0), rectangle.color)
+        assertEquals(0.341886, rectangle.x, 0.0001)
+        assertEquals(0.316227, rectangle.width, 0.0001)
         assertEquals(BitDepth.TEN, patch.bitDepth)
     }
 
-    @Test fun displayRectangleIsNoLongerSupported() = runTest {
-        val obj = response(JSONRPCDispatcher(MockDelegate()).dispatch(request("pattern.displayRectangle")))
-        assertEquals(-32601, obj["error"]?.objectValue?.get("code")?.intValue)
-    }
-
-    @Test fun invalidJsonReturnsParseErrorWithNullId() = runTest {
-        val obj = response(JSONRPCDispatcher(MockDelegate()).dispatch("not json".encodeToByteArray()))
-        assertEquals(-32700, obj["error"]?.objectValue?.get("code")?.intValue)
-        assertEquals(JSONValue.Null, obj["id"])
-    }
-
-    @Test fun batchRequestReturnsInvalidRequestWithNullId() = runTest {
-        val obj = response(JSONRPCDispatcher(MockDelegate()).dispatch("[{}]".encodeToByteArray()))
-        assertEquals(-32600, obj["error"]?.objectValue?.get("code")?.intValue)
-        assertEquals(JSONValue.Null, obj["id"])
-    }
-
-    @Test fun patternListAlwaysSucceedsWithInactiveSource() = runTest {
-        val mock = MockDelegate().also { it.active = false }
-        val obj = response(JSONRPCDispatcher(mock).dispatch(request("pattern.list")))
-        assertNotNull(obj["result"])
-    }
-
-    @Test fun peakWhiteDelegateErrorCarriesStructuredData() = runTest {
-        val mock = MockDelegate().also { it.peakWhiteError = true }
-        val obj = response(
-            JSONRPCDispatcher(mock).dispatch(
-                request("display.setPeakWhite", """{"displayId":"x","peakWhite":10.0}"""),
-            ),
+    @Test fun displayPatchCallsDelegateWithMultipleRectangles() {
+        val rectangles = """[{"color":{"r":1.0,"g":0.0,"b":0.0},"x":0.0,"y":0.0,"width":0.5,"height":0.5},
+            {"color":{"r":0.0,"g":1.0,"b":0.0},"x":0.5,"y":0.5,"width":0.5,"height":0.5}]"""
+        assertSucceeds(
+            dispatch(mock, "pattern.displayPatch", """{"background":{"r":0.0,"g":0.0,"b":0.0},"rectangles":$rectangles,"bitDepth":10}"""),
         )
-        assertEquals(-32008, obj["error"]?.objectValue?.get("code")?.intValue)
-        assertEquals("x", obj["error"]?.objectValue?.get("data")?.objectValue?.get("displayId")?.stringValue)
+        val patch = mock.displayedPatch!!
+        assertEquals(2, patch.rectangles.size)
+        assertEquals(PSColor(0.0, 1.0, 0.0), patch.rectangles[1].color)
+        assertEquals(0.5, patch.rectangles[1].x, 0.0)
     }
 
-    @Test fun capabilitiesListDispatchesManifest() = runTest {
-        val obj = response(JSONRPCDispatcher(MockDelegate()).dispatch(request("capabilities.list")))
-        val result = obj["result"]?.objectValue!!
+    @Test fun displayPatchRejectsEmptyRectangleList() = assertEquals(
+        -32602,
+        dispatch(mock, "pattern.displayPatch", """{"background":{"r":0.0,"g":0.0,"b":0.0},"rectangles":[],"bitDepth":10}""").errorCode,
+    )
 
-        assertEquals("1.1", result["protocolVersion"]?.stringValue)
-        assertEquals(true, result["features"]?.objectValue?.get("colorManagementModes")?.boolValue)
-        assertEquals("list", result["namespaces"]?.objectValue?.get("capabilities")?.arrayValue?.first()?.stringValue)
+    @Test fun displayRectangleIsNoLongerSupported() = assertEquals(-32601, dispatch(mock, "pattern.displayRectangle").errorCode)
+    @Test fun unknownMethodReturnsMethodNotFound() = assertEquals(-32601, dispatch(mock, "nonexistent.method").errorCode)
+    @Test fun rpcNamespaceReturnsMethodNotFound() = assertEquals(-32601, dispatch(mock, "rpc.discover").errorCode)
+
+    private fun assertRefused(code: Int, id: JSONValue, message: String) {
+        val answer = dispatch(mock, message.encodeToByteArray())
+        assertEquals(code, answer.errorCode)
+        assertEquals(id, answer["id"])
     }
 
-    @Test fun displayListColorManagementModesDispatches() = runTest {
-        val obj = response(
-            JSONRPCDispatcher(MockDelegate()).dispatch(
-                request("display.listColorManagementModes", """{"displayId":"display-1"}"""),
-            ),
+    @Test fun invalidJSONReturnsParseError() = assertRefused(-32700, JSONValue.Null, "not json")
+    @Test fun batchRequestReturnsInvalidRequest() = assertRefused(-32600, JSONValue.Null, "[{}]")
+
+    @Test fun missingIdReturnsInvalidRequest() =
+        assertRefused(-32600, JSONValue.Null, """{"jsonrpc":"2.0","method":"pattern.clear","params":{}}""")
+
+    @Test fun nullIdReturnsInvalidRequest() =
+        assertRefused(-32600, JSONValue.Null, """{"jsonrpc":"2.0","id":null,"method":"pattern.clear","params":{}}""")
+
+    @Test fun wrongJsonrpcVersionReturnsInvalidRequest() =
+        assertRefused(-32600, JSONValue.StringValue("1"), """{"jsonrpc":"1.0","id":"1","method":"device.info","params":{}}""")
+
+    @Test fun patternListAlwaysSucceedsWithInactiveSource() = assertSucceeds(dispatch(inactive, "pattern.list"))
+
+    @Test fun deviceInfoAlwaysSucceeds() =
+        assertEquals("Test", dispatch(inactive, "device.info")["result"]["name"]?.stringValue)
+
+    @Test fun clearCallsDelegate() {
+        assertSucceeds(dispatch(mock, "pattern.clear"))
+        assertEquals(1, mock.contexts("clear").size)
+    }
+
+    @Test fun patternGetReturnsNotFoundError() =
+        assertEquals(-32002, dispatch(mock, "pattern.get", """{"patternId":"unknown"}""").errorCode)
+
+    // Displays
+
+    @Test fun displayListAlwaysSucceedsWithInactiveSource() {
+        val result = dispatch(inactive, "display.list")["result"]
+        assertEquals("macOS", result["platform"]?.stringValue)
+        assertEquals("69734272", result["selectedDisplayId"]?.stringValue)
+    }
+
+    @Test fun displaySetPeakWhiteDoesNotRequireActiveSource() {
+        val result = dispatch(inactive, "display.setPeakWhite", """{"displayId":"69734272","peakWhite":3.0}""")["result"]
+        assertEquals("69734272", result["id"]?.stringValue)
+        assertEquals(3.0, result["peakWhite"]?.numberValue)
+        assertEquals(listOf(SetPeakWhiteParams("69734272", 3.0)), inactive.setPeakWhiteCalls)
+    }
+
+    @Test fun displaySetPeakWhiteRejectsMissingDisplayId() =
+        assertEquals(-32602, dispatch(mock, "display.setPeakWhite", """{"peakWhite":3.0}""").errorCode)
+
+    @Test fun displaySetPeakWhiteRejectsNonFiniteValue() =
+        assertEquals(-32602, dispatch(mock, "display.setPeakWhite", """{"displayId":"69734272","peakWhite":"NaN"}""").errorCode)
+
+    @Test fun displaySetPeakWhiteReturnsRangeErrorData() {
+        val answer = dispatch(mock, "display.setPeakWhite", """{"displayId":"69734272","peakWhite":12.0}""")
+        assertEquals(-32008, answer.errorCode)
+        val data = answer["error"]["data"]
+        assertEquals("69734272", data["displayId"]?.stringValue)
+        assertEquals(listOf(12.0, 0.25, 4.0), listOf("peakWhite", "minimum", "maximum").map { data[it]?.numberValue })
+    }
+
+    @Test fun capabilitiesListReturnsManifestPreAuthDiscovery() {
+        val result = dispatch(mock, "capabilities.list")["result"]
+        assertEquals(true, result["authRequired"]?.boolValue)
+        assertEquals(listOf(JSONValue.StringValue("list")), result["namespaces"]["capabilities"]?.arrayValue)
+    }
+
+    @Test fun displayListColorManagementModesIsRemoved() =
+        assertEquals(-32601, dispatch(inactive, "display.listColorManagementModes", """{"displayId":"69734272"}""").errorCode)
+
+    @Test fun displaySetColorManagementModeIsRemoved() = assertEquals(
+        -32601,
+        dispatch(inactive, "display.setColorManagementMode", """{"displayId":"69734272","mode":"managedDisplayP3"}""").errorCode,
+    )
+
+    @Test fun routeManifestIncludesOutputColorPresetRoutes() {
+        val display = PatternSpaceServer.routeManifest.getValue("display")
+        assertTrue(display.containsAll(listOf("listOutputColorPresets", "getOutputColorPreset", "setOutputColorPreset")))
+        assertFalse("listColorManagementModes" in display || "setColorManagementMode" in display)
+    }
+
+    @Test fun routeManifestListsNewMethods() = assertEquals(
+        listOf("beginLUTUpload", "clearLUT", "commitLUTUpload", "uploadLUTChunk"),
+        PatternSpaceServer.routeManifest["calibration"]?.sorted(),
+    )
+
+    @Test fun displayListOutputColorPresetsDispatchesOpenStringIDs() {
+        val result = dispatch(mock, "display.listOutputColorPresets", """{"displayId":"69734272"}""")["result"]
+        assertEquals("hdrBT2020PQ", result["selectedPresetId"]?.stringValue)
+        assertEquals("test-catalog", result["catalogRevision"]?.stringValue)
+        val preset = result["presets"]?.arrayValue?.first()
+        assertEquals("hdrBT2020PQ", preset["id"]?.stringValue)
+        assertNull(preset["gamut"])
+    }
+
+    private fun getPreset(id: String) =
+        dispatch(mock, "display.getOutputColorPreset", """{"displayId":"69734272","presetId":"$id"}""")
+
+    @Test fun displayGetOutputColorPresetReturnsFullKnownPresetConfig() {
+        val result = getPreset("hdrBT2020PQ")["result"]
+        assertEquals("69734272", result["displayId"]?.stringValue)
+        assertEquals("test-catalog", result["catalogRevision"]?.stringValue)
+        val preset = result["preset"]
+        assertEquals(listOf("hdrBT2020PQ", "bt2020", "pqSt2084"), listOf("id", "gamut", "inputEncoding").map { preset[it]?.stringValue })
+        assertEquals(listOf(GetOutputColorPresetParams("69734272", OutputColorPresetId.hdrBT2020PQ)), mock.getOutputColorPresetCalls)
+    }
+
+    @Test fun displayGetOutputColorPresetReturnsKnownUnsupportedPresetConfig() {
+        mock.outputPresetConfig = com.patternspace.sdk.server.presetConfig(
+            supported = false, OutputColorPresetImplementationStatus("insufficientHeadroom"), "insufficientHeadroom",
         )
-        val result = obj["result"]?.objectValue!!
-
-        assertEquals("display-1", result["displayId"]?.stringValue)
-        assertEquals("deviceNative", result["selectedMode"]?.stringValue)
-        assertEquals("host", result["scope"]?.stringValue)
-        assertEquals("deviceNative", result["modes"]?.arrayValue?.first()?.objectValue?.get("id")?.stringValue)
+        val preset = getPreset("hdrBT2020PQ")["result"]["preset"]
+        assertEquals("hdrBT2020PQ", preset["id"]?.stringValue)
+        assertEquals(false, preset["supported"]?.boolValue)
+        assertEquals("insufficientHeadroom", preset["implementationStatus"]?.stringValue)
+        assertEquals("insufficientHeadroom", preset["unsupportedReason"]?.stringValue)
     }
 
-    @Test fun displaySetColorManagementModeDispatches() = runTest {
-        val mock = MockDelegate()
-        val obj = response(
-            JSONRPCDispatcher(mock).dispatch(
-                request("display.setColorManagementMode", """{"displayId":"display-1","mode":"managedDisplayP3"}"""),
-            ),
-        )
-        val result = obj["result"]?.objectValue!!
-
-        assertEquals(SetColorManagementModeParams("display-1", ColorManagementMode.managedDisplayP3), mock.colorManagementParams)
-        assertEquals("host", result["scope"]?.stringValue)
-        assertEquals("display-1", result["selectedDisplayId"]?.stringValue)
-        assertEquals("managedDisplayP3", result["display"]?.objectValue?.get("colorManagementMode")?.stringValue)
+    @Test fun displayGetOutputColorPresetRejectsUnknownPresetOnly() {
+        mock.unknownOutputPresetIds += OutputColorPresetId("vendor.unknown")
+        val answer = getPreset("vendor.unknown")
+        assertEquals(PSErrorCode.OUTPUT_COLOR_PRESET_UNSUPPORTED.rawValue, answer.errorCode)
+        assertEquals("vendor.unknown", answer["error"]["data"]["requestedPresetId"]?.stringValue)
+        assertEquals("unknownPreset", answer.errorReason)
     }
 
-    @Test fun displaySetColorManagementRejectsUnknownModeAsInvalidParams() = runTest {
-        val obj = response(
-            JSONRPCDispatcher(MockDelegate()).dispatch(
-                request("display.setColorManagementMode", """{"displayId":"display-1","mode":"bt709BT1886"}"""),
-            ),
-        )
-
-        assertEquals(-32602, obj["error"]?.objectValue?.get("code")?.intValue)
+    @Test fun displaySetOutputColorPresetDispatchesUnknownStringToDelegate() {
+        assertSucceeds(dispatch(mock, "display.setOutputColorPreset", """{"displayId":"69734272","presetId":"vendor.future"}"""))
+        assertEquals("vendor.future", mock.setOutputColorPresetCalls.single().presetId.rawValue)
     }
 
-    @Test fun displayListOutputColorPresetsDispatches() = runTest {
-        val obj = response(
-            JSONRPCDispatcher(MockDelegate()).dispatch(
-                request("display.listOutputColorPresets", """{"displayId":"display-1"}"""),
-            ),
-        )
-        val result = obj["result"]?.objectValue!!
-
-        assertEquals("display-1", result["displayId"]?.stringValue)
-        assertEquals("deviceNative", result["selectedPresetId"]?.stringValue)
-        assertEquals("host", result["scope"]?.stringValue)
-        assertEquals("hdrP3D65PQ", result["presets"]?.arrayValue?.first()?.objectValue?.get("id")?.stringValue)
+    @Test fun displaySetMeasurementRangeDispatchesOpenStringToDelegate() {
+        val answer = dispatch(mock, "display.setMeasurementRange", """{"displayId":"69734272","measurementRange":"vendor.future"}""")
+        assertEquals("vendor.future", answer["result"]["selectedMeasurementRange"]?.stringValue)
+        assertEquals("vendor.future", mock.setMeasurementRangeCalls.single().measurementRange.rawValue)
     }
 
-    @Test fun displaySetOutputColorPresetDispatchesOpenPresetId() = runTest {
-        val mock = MockDelegate()
-        val obj = response(
-            JSONRPCDispatcher(mock).dispatch(
-                request("display.setOutputColorPreset", """{"displayId":"display-1","presetId":"vendor.futurePQ"}"""),
-            ),
-        )
-        val result = obj["result"]?.objectValue!!
-
-        assertEquals(SetOutputColorPresetParams("display-1", OutputColorPresetId("vendor.futurePQ")), mock.outputPresetParams)
-        assertEquals("host", result["scope"]?.stringValue)
-        assertEquals("display-1", result["selectedDisplayId"]?.stringValue)
-        assertEquals("vendor.futurePQ", result["display"]?.objectValue?.get("outputColorPresetId")?.stringValue)
-        assertEquals(JSONValue.Null, result["display"]?.objectValue?.get("colorManagementMode"))
-    }
-
-    private class MockDelegate : PatternSpaceServerDelegate {
-        var active = true
-        var displayedPatternId: String? = null
-        var displayedPatch: PatchParams? = null
-        var peakWhiteError = false
-        var colorManagementParams: SetColorManagementModeParams? = null
-        var outputPresetParams: SetOutputColorPresetParams? = null
-
-        override suspend fun displayPattern(id: String) {
-            displayedPatternId = id
+    @Test fun displaySetMeasurementRangeRequiresNonEmptyFields() {
+        for (params in listOf("""{"measurementRange":"legal"}""", """{"displayId":"69734272"}""")) {
+            assertEquals(-32602, dispatch(mock, "display.setMeasurementRange", params).errorCode)
         }
+    }
 
-        override suspend fun displayColor(color: PSColor, bitDepth: BitDepth) = Unit
-
-        override suspend fun displayPatch(params: PatchParams) {
-            displayedPatch = params
+    @Test fun routeManifestMethodsDispatchWithoutMethodNotFound() {
+        val optional = setOf(JSONRPCRoute.DEVICE_SIGNAL_SNAPSHOT, JSONRPCRoute.PATTERN_DISPLAY_PROBE)
+        for (route in JSONRPCRoute.entries - optional) {
+            assertNotEquals(route.method, -32601, dispatch(MockDelegate(), route.method, paramsFor(route)).errorCode)
         }
+    }
 
-        override suspend fun clearDisplay() = Unit
-
-        override suspend fun listPatterns(category: String?, subcategory: String?): List<PatternInfo> =
-            listOf(PatternInfo("Color-One-Red", "Red", "Color", "Solid"))
-
-        override suspend fun getPattern(id: String): PatternInfo =
-            listPatterns(null, null).firstOrNull { it.id == id }
-                ?: throw PSDispatchError(PSErrorCode.PATTERN_NOT_FOUND)
-
-        override suspend fun deviceInfo(): DeviceInfo =
-            DeviceInfo("PatternSpace", Resolution(1920, 1080), "RGB", 10, "SDR", 60, "Full")
-
-        override suspend fun deviceStatus(): DeviceStatus = DeviceStatus("Color-One-Red", active)
-
-        override suspend fun capabilities(): CapabilitiesResult = CapabilitiesResult(
-            protocolVersion = "1.1",
-            app = AppMetadata(name = "PatternSpace", version = "1.1.0", build = "1"),
-            sdkVersion = "0.4.1",
-            platform = PlatformName.MAC_OS,
-            authRequired = true,
-            namespaces = mapOf(
-                "capabilities" to listOf("list"),
-                "display" to listOf(
-                    "list",
-                    "setPeakWhite",
-                    "listColorManagementModes",
-                    "setColorManagementMode",
-                    "listOutputColorPresets",
-                    "setOutputColorPreset",
-                ),
-            ),
-            features = CapabilityFeatures(
-                events = true,
-                displayInventory = true,
-                peakWhiteControl = true,
-                colorManagementModes = true,
-                outputColorPresets = true,
-                measurementRange = false,
-                catalogPatterns = true,
-                customICCBuilder = false,
-                httpBridge = false,
-            ),
-        )
-
-        override suspend fun listDisplays(): DisplayListResult =
-            DisplayListResult(PlatformName.MAC_OS, null, emptyList())
-
-        override suspend fun setPeakWhite(params: SetPeakWhiteParams): DisplayEntry {
-            if (peakWhiteError) {
-                throw PSDispatchError(
-                    PSErrorCode.PEAK_WHITE_OUT_OF_RANGE,
-                    data = jsonObjectOf(
-                        "displayId" to com.patternspace.sdk.core.json.JSONValue.StringValue(params.displayId),
-                        "peakWhite" to com.patternspace.sdk.core.json.JSONValue.DoubleValue(params.peakWhite),
-                    ),
-                )
-            }
-            return DisplayEntry(
-                id = params.displayId,
-                name = "Display",
-                selected = true,
-                connection = DisplayConnectionKind.BUILT_IN,
-                resolution = Resolution(1920, 1080),
-                refreshRate = null,
-                colorSpaceName = null,
-                cgColorSpaceName = null,
-                maximumPotentialEDR = 1.0,
-                maximumCurrentEDR = 1.0,
-                peakWhite = params.peakWhite,
-                effectivePeakWhite = params.peakWhite,
-                peakWhiteRange = PeakWhiteRange(maximum = 4.0),
-                supportsPeakWhiteControl = true,
-            )
+    private fun paramsFor(route: JSONRPCRoute): String {
+        val hash = "a".repeat(64)
+        return when (route) {
+            JSONRPCRoute.PATTERN_DISPLAY, JSONRPCRoute.PATTERN_GET -> """{"patternId":"Color-One-Red"}"""
+            JSONRPCRoute.PATTERN_DISPLAY_COLOR -> """{"r":1.0,"g":0.0,"b":0.0,"bitDepth":10}"""
+            JSONRPCRoute.PATTERN_DISPLAY_PATCH -> """{"background":{"r":0.0,"g":0.0,"b":0.0},"rectangles":
+                [{"color":{"r":1.0,"g":0.0,"b":0.0},"x":0.0,"y":0.0,"width":1.0,"height":1.0}],"bitDepth":10}"""
+            JSONRPCRoute.DISPLAY_SET_PEAK_WHITE -> """{"displayId":"69734272","peakWhite":3.0}"""
+            JSONRPCRoute.DISPLAY_LIST_OUTPUT_COLOR_PRESETS -> """{"displayId":"69734272"}"""
+            JSONRPCRoute.DISPLAY_GET_OUTPUT_COLOR_PRESET, JSONRPCRoute.DISPLAY_SET_OUTPUT_COLOR_PRESET ->
+                """{"displayId":"69734272","presetId":"hdrBT2020PQ"}"""
+            JSONRPCRoute.DISPLAY_SET_MEASUREMENT_RANGE -> """{"displayId":"69734272","measurementRange":"legal"}"""
+            JSONRPCRoute.CALIBRATION_BEGIN_LUT_UPLOAD -> """{"size":17,"sha256":"$hash"}"""
+            JSONRPCRoute.CALIBRATION_UPLOAD_LUT_CHUNK -> """{"uploadId":"upload-1","index":0,"data":"AAAAAAAA"}"""
+            JSONRPCRoute.CALIBRATION_COMMIT_LUT_UPLOAD -> """{"uploadId":"upload-1","sha256":"$hash","name":"a.cube","apply":true}"""
+            else -> "{}"
         }
+    }
 
-        override suspend fun listColorManagementModes(displayId: String): ColorManagementModeList =
-            ColorManagementModeList(
-                displayId = displayId,
-                selectedMode = ColorManagementMode.deviceNative,
-                scope = ColorManagementScope.host,
-                modes = listOf(
-                    ColorManagementModeEntry(
-                        id = ColorManagementMode.deviceNative,
-                        label = "Device Native",
-                        layerColorSpace = "Device RGB",
-                        inputEncoding = ColorInputEncoding.displayCode,
-                        implementationStatus = ColorManagementImplementationStatus.native,
-                        supported = true,
-                        requiresPro = true,
-                        displayProfileResolved = true,
-                    ),
-                ),
-            )
+    // Kotlin only
 
-        override suspend fun setColorManagementMode(params: SetColorManagementModeParams): SetColorManagementModeResult {
-            colorManagementParams = params
-            return SetColorManagementModeResult(
-                scope = ColorManagementScope.host,
-                selectedDisplayId = params.displayId,
-                display = DisplayEntry(
-                    id = params.displayId,
-                    name = "Display",
-                    selected = true,
-                    connection = DisplayConnectionKind.BUILT_IN,
-                    resolution = Resolution(1920, 1080),
-                    refreshRate = null,
-                    colorSpaceName = null,
-                    cgColorSpaceName = null,
-                    maximumPotentialEDR = 1.0,
-                    maximumCurrentEDR = 1.0,
-                    peakWhite = 1.0,
-                    effectivePeakWhite = 1.0,
-                    peakWhiteRange = PeakWhiteRange(maximum = 4.0),
-                    supportsPeakWhiteControl = true,
-                    colorManagementMode = params.mode,
-                    supportedColorManagementModes = ColorManagementMode.entries,
-                    colorManagementImplementationStatus = ColorManagementImplementationStatus.native,
-                    colorManagementScope = ColorManagementScope.host,
-                    displayProfileResolved = true,
-                ),
-            )
+    @Test fun displayListErrorOfTheHostIsNotHidden() {
+        val host = object : MockDelegate() {
+            override suspend fun listDisplays() = error("no display service")
         }
+        assertEquals(-32603, dispatch(host, "display.list").errorCode)
+    }
 
-        override suspend fun listOutputColorPresets(displayId: String): OutputColorPresetList =
-            OutputColorPresetList(
-                displayId = displayId,
-                selectedPresetId = OutputColorPresetId.deviceNative,
-                scope = ColorManagementScope.host,
-                presets = listOf(
-                    OutputColorPreset(
-                        id = OutputColorPresetId.hdrP3D65PQ,
-                        label = "HDR PQ (P3-D65)",
-                        group = "HDR PQ",
-                        dynamicRange = "HDR",
-                        gamut = "P3-D65",
-                        whitePoint = "D65",
-                        transferFunction = "ST2084",
-                        measurementRange = "Full",
-                        toneMapping = "PQ",
-                        implementationStatus = "pqST2084",
-                        supported = true,
-                        requiresPro = true,
-                    ),
-                ),
-            )
-
-        override suspend fun setOutputColorPreset(params: SetOutputColorPresetParams): SetOutputColorPresetResult {
-            outputPresetParams = params
-            return SetOutputColorPresetResult(
-                scope = ColorManagementScope.host,
-                selectedPresetId = params.presetId,
-                selectedDisplayId = params.displayId,
-                display = DisplayEntry(
-                    id = params.displayId,
-                    name = "Display",
-                    selected = true,
-                    connection = DisplayConnectionKind.BUILT_IN,
-                    resolution = Resolution(1920, 1080),
-                    refreshRate = null,
-                    colorSpaceName = null,
-                    cgColorSpaceName = null,
-                    maximumPotentialEDR = 4.0,
-                    maximumCurrentEDR = 1.0,
-                    peakWhite = 1.0,
-                    effectivePeakWhite = 1.0,
-                    peakWhiteRange = PeakWhiteRange(maximum = 4.0),
-                    supportsPeakWhiteControl = true,
-                    outputColorPresetId = params.presetId,
-                    supportedOutputColorPresetIds = listOf(OutputColorPresetId.deviceNative, params.presetId),
-                    outputColorPresetImplementationStatus = "pqST2084",
-                ),
-            )
-        }
-
-        override val isSourceActive: Boolean get() = active
+    @Test fun defaultRangeRefusalNamesTheReason() {
+        val answer = dispatch(MinimalDelegate(), "display.setMeasurementRange", """{"displayId":"1","measurementRange":"full"}""")
+        assertEquals(-32012, answer.errorCode)
+        assertEquals("unsupportedPlatform", answer.errorReason)
     }
 }

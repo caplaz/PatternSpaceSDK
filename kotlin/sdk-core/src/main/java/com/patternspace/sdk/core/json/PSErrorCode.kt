@@ -14,13 +14,24 @@ public enum class PSErrorCode(public val rawValue: Int, public val defaultMessag
     DISPLAY_NOT_FOUND(-32007, "Display not found"),
     PEAK_WHITE_OUT_OF_RANGE(-32008, "Peak White out of range"),
     NOT_AUTHORIZED(-32009, "Not authorized"),
-    COLOR_MANAGEMENT_MODE_UNSUPPORTED(-32010, "Color management mode unsupported"),
     DISPLAY_SELECTION_MISMATCH(-32011, "Display selection mismatch"),
     OUTPUT_COLOR_PRESET_UNSUPPORTED(-32012, "Output color preset unsupported"),
+    OUTPUT_NOT_CONFIRMED(-32013, "Output not confirmed"),
+    ;
+
+    public companion object {
+        public fun fromRawValue(value: Int): PSErrorCode? = entries.firstOrNull { it.rawValue == value }
+    }
 }
 
 public class PSDispatchError(
     public val code: PSErrorCode,
     override val message: String = code.defaultMessage,
     public val data: JSONValue? = null,
-) : Exception(message)
+) : Exception(message) {
+    /**
+     * The failure's `data.reason`, when the host sent one. The SDK sends `badSize`, `badHash`,
+     * `badChunk`, `outOfOrder`, `badRangeScaling` and `rangeScalingUnsupported`; a host may add its own.
+     */
+    public val reason: String? get() = data?.objectValue?.get("reason")?.stringValue
+}
