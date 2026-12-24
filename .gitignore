@@ -1,5 +1,5 @@
 .DS_Store
-/.build/
+.build/
 /.swiftpm/xcode/
 Package.resolved
 DerivedData/

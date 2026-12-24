@@ -1,0 +1,416 @@
+{
+  "evidence" : {
+    "appMapping" : {
+      "capture" : {
+        "completedAt" : 2.5,
+        "startedAt" : 1.5
+      },
+      "configurationIdentity" : "cfg",
+      "contentID" : "c",
+      "drawSequence" : 7,
+      "fields" : [
+        {
+          "capture" : {
+            "completedAt" : 2.5,
+            "startedAt" : 1.5
+          },
+          "flag" : true,
+          "integer" : 9007199254740993,
+          "name" : "range",
+          "number" : 1.5,
+          "provenance" : "appReported",
+          "reason" : "pending",
+          "text" : "full",
+          "token" : "current",
+          "units" : "nits"
+        }
+      ],
+      "mappingIdentity" : "map",
+      "omittedSampleCount" : 3,
+      "presentationIdentity" : "pres",
+      "presentedAt" : 2,
+      "provenance" : "packed",
+      "reason" : "timedOut",
+      "samples" : [
+        {
+          "calculatedCodes" : {
+            "first" : 940,
+            "second" : 64,
+            "third" : 512
+          },
+          "declaredBitDepth" : 10,
+          "effectiveRendererInput" : {
+            "first" : 1,
+            "second" : 0,
+            "third" : 0.5
+          },
+          "fields" : [
+            {
+              "capture" : {
+                "completedAt" : 2.5,
+                "startedAt" : 1.5
+              },
+              "flag" : true,
+              "integer" : 9007199254740993,
+              "name" : "range",
+              "number" : 1.5,
+              "provenance" : "appReported",
+              "reason" : "pending",
+              "text" : "full",
+              "token" : "current",
+              "units" : "nits"
+            }
+          ],
+          "geometry" : {
+            "height" : 1,
+            "width" : 1,
+            "x" : 0,
+            "y" : 0
+          },
+          "ordinal" : 1,
+          "reason" : "rectangleLimit",
+          "receivedIntegers" : {
+            "first" : 940,
+            "second" : 64,
+            "third" : 512
+          },
+          "receivedValues" : {
+            "first" : 1,
+            "second" : 0,
+            "third" : 0.5
+          },
+          "representation" : "receivedInteger",
+          "role" : "rectangle"
+        },
+        {
+          "fields" : [
+
+          ],
+          "ordinal" : 0,
+          "role" : "background"
+        }
+      ],
+      "status" : "confirmed",
+      "submittedAt" : 1,
+      "targetLifetime" : "t",
+      "totalSampleCount" : 5
+    },
+    "capture" : {
+      "completedAt" : 2.5,
+      "startedAt" : 1.5
+    },
+    "freshness" : "current",
+    "identity" : {
+      "acceptedContentID" : "a",
+      "acceptedSequence" : 5,
+      "configurationRevision" : 3,
+      "diagnosticsEpoch" : "e",
+      "ownershipRevision" : 4,
+      "publishedContentID" : "p",
+      "publishedSequence" : 6,
+      "revision" : 1,
+      "sourceLifetime" : "s",
+      "targetLifetime" : "t",
+      "targetRevision" : 2
+    },
+    "omissions" : [
+      "payloadLimit"
+    ],
+    "physicalSignal" : {
+      "capture" : {
+        "completedAt" : 2.5,
+        "startedAt" : 1.5
+      },
+      "configurationIdentity" : "cfg",
+      "contentID" : "c",
+      "drawSequence" : 7,
+      "fields" : [
+        {
+          "capture" : {
+            "completedAt" : 2.5,
+            "startedAt" : 1.5
+          },
+          "flag" : true,
+          "integer" : 9007199254740993,
+          "name" : "range",
+          "number" : 1.5,
+          "provenance" : "appReported",
+          "reason" : "pending",
+          "text" : "full",
+          "token" : "current",
+          "units" : "nits"
+        }
+      ],
+      "mappingIdentity" : "map",
+      "omittedSampleCount" : 3,
+      "presentationIdentity" : "pres",
+      "presentedAt" : 2,
+      "provenance" : "packed",
+      "reason" : "timedOut",
+      "samples" : [
+        {
+          "calculatedCodes" : {
+            "first" : 940,
+            "second" : 64,
+            "third" : 512
+          },
+          "declaredBitDepth" : 10,
+          "effectiveRendererInput" : {
+            "first" : 1,
+            "second" : 0,
+            "third" : 0.5
+          },
+          "fields" : [
+            {
+              "capture" : {
+                "completedAt" : 2.5,
+                "startedAt" : 1.5
+              },
+              "flag" : true,
+              "integer" : 9007199254740993,
+              "name" : "range",
+              "number" : 1.5,
+              "provenance" : "appReported",
+              "reason" : "pending",
+              "text" : "full",
+              "token" : "current",
+              "units" : "nits"
+            }
+          ],
+          "geometry" : {
+            "height" : 1,
+            "width" : 1,
+            "x" : 0,
+            "y" : 0
+          },
+          "ordinal" : 1,
+          "reason" : "rectangleLimit",
+          "receivedIntegers" : {
+            "first" : 940,
+            "second" : 64,
+            "third" : 512
+          },
+          "receivedValues" : {
+            "first" : 1,
+            "second" : 0,
+            "third" : 0.5
+          },
+          "representation" : "receivedInteger",
+          "role" : "rectangle"
+        },
+        {
+          "fields" : [
+
+          ],
+          "ordinal" : 0,
+          "role" : "background"
+        }
+      ],
+      "status" : "confirmed",
+      "submittedAt" : 1,
+      "targetLifetime" : "t",
+      "totalSampleCount" : 5
+    },
+    "schemaVersion" : 1,
+    "sdiFrame" : {
+      "capture" : {
+        "completedAt" : 2.5,
+        "startedAt" : 1.5
+      },
+      "configurationIdentity" : "cfg",
+      "contentID" : "c",
+      "drawSequence" : 7,
+      "fields" : [
+        {
+          "capture" : {
+            "completedAt" : 2.5,
+            "startedAt" : 1.5
+          },
+          "flag" : true,
+          "integer" : 9007199254740993,
+          "name" : "range",
+          "number" : 1.5,
+          "provenance" : "appReported",
+          "reason" : "pending",
+          "text" : "full",
+          "token" : "current",
+          "units" : "nits"
+        }
+      ],
+      "mappingIdentity" : "map",
+      "omittedSampleCount" : 3,
+      "presentationIdentity" : "pres",
+      "presentedAt" : 2,
+      "provenance" : "packed",
+      "reason" : "timedOut",
+      "samples" : [
+        {
+          "calculatedCodes" : {
+            "first" : 940,
+            "second" : 64,
+            "third" : 512
+          },
+          "declaredBitDepth" : 10,
+          "effectiveRendererInput" : {
+            "first" : 1,
+            "second" : 0,
+            "third" : 0.5
+          },
+          "fields" : [
+            {
+              "capture" : {
+                "completedAt" : 2.5,
+                "startedAt" : 1.5
+              },
+              "flag" : true,
+              "integer" : 9007199254740993,
+              "name" : "range",
+              "number" : 1.5,
+              "provenance" : "appReported",
+              "reason" : "pending",
+              "text" : "full",
+              "token" : "current",
+              "units" : "nits"
+            }
+          ],
+          "geometry" : {
+            "height" : 1,
+            "width" : 1,
+            "x" : 0,
+            "y" : 0
+          },
+          "ordinal" : 1,
+          "reason" : "rectangleLimit",
+          "receivedIntegers" : {
+            "first" : 940,
+            "second" : 64,
+            "third" : 512
+          },
+          "receivedValues" : {
+            "first" : 1,
+            "second" : 0,
+            "third" : 0.5
+          },
+          "representation" : "receivedInteger",
+          "role" : "rectangle"
+        },
+        {
+          "fields" : [
+
+          ],
+          "ordinal" : 0,
+          "role" : "background"
+        }
+      ],
+      "status" : "confirmed",
+      "submittedAt" : 1,
+      "targetLifetime" : "t",
+      "totalSampleCount" : 5
+    },
+    "source" : {
+      "capture" : {
+        "completedAt" : 2.5,
+        "startedAt" : 1.5
+      },
+      "configurationIdentity" : "cfg",
+      "contentID" : "c",
+      "drawSequence" : 7,
+      "fields" : [
+        {
+          "capture" : {
+            "completedAt" : 2.5,
+            "startedAt" : 1.5
+          },
+          "flag" : true,
+          "integer" : 9007199254740993,
+          "name" : "range",
+          "number" : 1.5,
+          "provenance" : "appReported",
+          "reason" : "pending",
+          "text" : "full",
+          "token" : "current",
+          "units" : "nits"
+        }
+      ],
+      "mappingIdentity" : "map",
+      "omittedSampleCount" : 3,
+      "presentationIdentity" : "pres",
+      "presentedAt" : 2,
+      "provenance" : "packed",
+      "reason" : "timedOut",
+      "samples" : [
+        {
+          "calculatedCodes" : {
+            "first" : 940,
+            "second" : 64,
+            "third" : 512
+          },
+          "declaredBitDepth" : 10,
+          "effectiveRendererInput" : {
+            "first" : 1,
+            "second" : 0,
+            "third" : 0.5
+          },
+          "fields" : [
+            {
+              "capture" : {
+                "completedAt" : 2.5,
+                "startedAt" : 1.5
+              },
+              "flag" : true,
+              "integer" : 9007199254740993,
+              "name" : "range",
+              "number" : 1.5,
+              "provenance" : "appReported",
+              "reason" : "pending",
+              "text" : "full",
+              "token" : "current",
+              "units" : "nits"
+            }
+          ],
+          "geometry" : {
+            "height" : 1,
+            "width" : 1,
+            "x" : 0,
+            "y" : 0
+          },
+          "ordinal" : 1,
+          "reason" : "rectangleLimit",
+          "receivedIntegers" : {
+            "first" : 940,
+            "second" : 64,
+            "third" : 512
+          },
+          "receivedValues" : {
+            "first" : 1,
+            "second" : 0,
+            "third" : 0.5
+          },
+          "representation" : "receivedInteger",
+          "role" : "rectangle"
+        },
+        {
+          "fields" : [
+
+          ],
+          "ordinal" : 0,
+          "role" : "background"
+        }
+      ],
+      "status" : "confirmed",
+      "submittedAt" : 1,
+      "targetLifetime" : "t",
+      "totalSampleCount" : 5
+    }
+  },
+  "probeAuthorization" : {
+    "context" : {
+      "configurationRevision" : 3,
+      "diagnosticsEpoch" : "e",
+      "ownershipRevision" : 4,
+      "targetLifetime" : "t",
+      "targetRevision" : 2
+    },
+    "expectedContextGuard" : "guard-1"
+  }
+}

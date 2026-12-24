@@ -1,0 +1,13 @@
+{
+  "bitDepth" : 10,
+  "colorFormat" : "RGB",
+  "hdrMode" : "SDR",
+  "name" : "TV",
+  "outputRange" : "full",
+  "refreshRate" : 60,
+  "resolution" : {
+    "height" : 2160,
+    "width" : 3840
+  },
+  "sourceActive" : true
+}

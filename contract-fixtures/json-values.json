@@ -1,0 +1,307 @@
+[
+  {
+    "kind" : "null",
+    "text" : "null",
+    "value" : null
+  },
+  {
+    "kind" : "bool",
+    "text" : "true",
+    "value" : true
+  },
+  {
+    "kind" : "bool",
+    "text" : "false",
+    "value" : false
+  },
+  {
+    "kind" : "int",
+    "text" : "0",
+    "value" : 0
+  },
+  {
+    "kind" : "int",
+    "text" : "-0",
+    "value" : 0
+  },
+  {
+    "kind" : "int",
+    "text" : "1",
+    "value" : 1
+  },
+  {
+    "kind" : "int",
+    "text" : "-1",
+    "value" : -1
+  },
+  {
+    "kind" : "int",
+    "text" : "10.0",
+    "value" : 10
+  },
+  {
+    "kind" : "double",
+    "text" : "10.5",
+    "value" : 10.5
+  },
+  {
+    "kind" : "int",
+    "text" : "1e2",
+    "value" : 100
+  },
+  {
+    "kind" : "int",
+    "text" : "1E+2",
+    "value" : 100
+  },
+  {
+    "kind" : "int",
+    "text" : "1.5e1",
+    "value" : 15
+  },
+  {
+    "kind" : "double",
+    "text" : "1e-2",
+    "value" : 0.01
+  },
+  {
+    "kind" : "int",
+    "text" : "-10.0",
+    "value" : -10
+  },
+  {
+    "kind" : "int",
+    "text" : "2147483648",
+    "value" : 2147483648
+  },
+  {
+    "kind" : "int",
+    "text" : "4294967296",
+    "value" : 4294967296
+  },
+  {
+    "kind" : "int",
+    "text" : "9007199254740993",
+    "value" : 9007199254740993
+  },
+  {
+    "kind" : "int",
+    "text" : "9223372036854775807",
+    "value" : 9223372036854775807
+  },
+  {
+    "kind" : "int",
+    "text" : "-9223372036854775808",
+    "value" : -9223372036854775808
+  },
+  {
+    "kind" : "double",
+    "text" : "9223372036854775808",
+    "value" : 9.223372036854776e+18
+  },
+  {
+    "kind" : "double",
+    "text" : "18446744073709551615",
+    "value" : 1.8446744073709552e+19
+  },
+  {
+    "kind" : "int",
+    "text" : "1e18",
+    "value" : 1000000000000000000
+  },
+  {
+    "kind" : "double",
+    "text" : "1e19",
+    "value" : 1e+19
+  },
+  {
+    "kind" : "error",
+    "text" : "1e400"
+  },
+  {
+    "kind" : "int",
+    "text" : "1e-400",
+    "value" : 0
+  },
+  {
+    "kind" : "string",
+    "text" : "\"text\"",
+    "value" : "text"
+  },
+  {
+    "kind" : "string",
+    "text" : "\"10\"",
+    "value" : "10"
+  },
+  {
+    "kind" : "string",
+    "text" : "\"true\"",
+    "value" : "true"
+  },
+  {
+    "kind" : "string",
+    "text" : "\"\\u00e9\\n\"",
+    "value" : "é\n"
+  },
+  {
+    "kind" : "string",
+    "text" : "\"\\ud83d\\ude00\"",
+    "value" : "😀"
+  },
+  {
+    "kind" : "error",
+    "text" : "\"\\ud83d\""
+  },
+  {
+    "kind" : "array",
+    "text" : "[]",
+    "value" : [
+
+    ]
+  },
+  {
+    "kind" : "object",
+    "text" : "{}",
+    "value" : {
+
+    }
+  },
+  {
+    "kind" : "array",
+    "text" : "[1,2]",
+    "value" : [
+      1,
+      2
+    ]
+  },
+  {
+    "kind" : "object",
+    "text" : "{\"a\":{\"b\":[null]}}",
+    "value" : {
+      "a" : {
+        "b" : [
+          null
+        ]
+      }
+    }
+  },
+  {
+    "kind" : "int",
+    "text" : " 1 ",
+    "value" : 1
+  },
+  {
+    "kind" : "error",
+    "text" : ""
+  },
+  {
+    "kind" : "error",
+    "text" : "NaN"
+  },
+  {
+    "kind" : "error",
+    "text" : "Infinity"
+  },
+  {
+    "kind" : "error",
+    "text" : "-Infinity"
+  },
+  {
+    "kind" : "error",
+    "text" : "nan"
+  },
+  {
+    "kind" : "error",
+    "text" : "abc"
+  },
+  {
+    "kind" : "error",
+    "text" : "tru"
+  },
+  {
+    "kind" : "error",
+    "text" : "TRUE"
+  },
+  {
+    "kind" : "error",
+    "text" : "01"
+  },
+  {
+    "kind" : "error",
+    "text" : "+1"
+  },
+  {
+    "kind" : "error",
+    "text" : ".5"
+  },
+  {
+    "kind" : "error",
+    "text" : "1."
+  },
+  {
+    "kind" : "error",
+    "text" : "1f"
+  },
+  {
+    "kind" : "error",
+    "text" : "1d"
+  },
+  {
+    "kind" : "error",
+    "text" : "0x10"
+  },
+  {
+    "kind" : "error",
+    "text" : "'a'"
+  },
+  {
+    "kind" : "array",
+    "text" : "[1,]",
+    "value" : [
+      1
+    ]
+  },
+  {
+    "kind" : "object",
+    "text" : "{\"a\":1,}",
+    "value" : {
+      "a" : 1
+    }
+  },
+  {
+    "kind" : "error",
+    "text" : "{a:1}"
+  },
+  {
+    "kind" : "error",
+    "text" : "{\"a\" 1}"
+  },
+  {
+    "kind" : "error",
+    "text" : "[1 2]"
+  },
+  {
+    "kind" : "error",
+    "text" : "1 2"
+  },
+  {
+    "kind" : "error",
+    "text" : "[1"
+  },
+  {
+    "kind" : "error",
+    "text" : "//x\n1"
+  },
+  {
+    "kind" : "error",
+    "text" : "\"a\nb\""
+  },
+  {
+    "kind" : "error",
+    "text" : "\"\t\""
+  },
+  {
+    "kind" : "error",
+    "text" : "\"\\x\""
+  }
+]

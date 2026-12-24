@@ -1,0 +1,27 @@
+{
+  "app" : {
+    "build" : "42",
+    "name" : "PatternSpace",
+    "version" : "3.0.0"
+  },
+  "authRequired" : true,
+  "features" : {
+    "catalogPatterns" : true,
+    "customICCBuilder" : false,
+    "displayInventory" : true,
+    "events" : true,
+    "httpBridge" : false,
+    "measurementRange" : true,
+    "outputColorPresets" : true,
+    "peakWhiteControl" : true
+  },
+  "namespaces" : {
+    "pattern" : [
+      "display",
+      "clear"
+    ]
+  },
+  "platform" : "macOS",
+  "protocolVersion" : "1.4",
+  "sdkVersion" : "1.6.0"
+}

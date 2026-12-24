@@ -1,0 +1,64 @@
+{
+  "evidence" : {
+    "appMapping" : {
+      "fields" : [
+
+      ],
+      "omittedSampleCount" : 0,
+      "samples" : [
+
+      ],
+      "status" : "unknown",
+      "totalSampleCount" : 0
+    },
+    "capture" : {
+      "completedAt" : 2.5,
+      "startedAt" : 1.5
+    },
+    "freshness" : "unknown",
+    "identity" : {
+      "configurationRevision" : 0,
+      "diagnosticsEpoch" : "e",
+      "ownershipRevision" : 0,
+      "revision" : 1,
+      "targetRevision" : 0
+    },
+    "omissions" : [
+
+    ],
+    "physicalSignal" : {
+      "fields" : [
+
+      ],
+      "omittedSampleCount" : 0,
+      "samples" : [
+
+      ],
+      "status" : "unknown",
+      "totalSampleCount" : 0
+    },
+    "schemaVersion" : 1,
+    "sdiFrame" : {
+      "fields" : [
+
+      ],
+      "omittedSampleCount" : 0,
+      "samples" : [
+
+      ],
+      "status" : "unknown",
+      "totalSampleCount" : 0
+    },
+    "source" : {
+      "fields" : [
+
+      ],
+      "omittedSampleCount" : 0,
+      "samples" : [
+
+      ],
+      "status" : "unknown",
+      "totalSampleCount" : 0
+    }
+  }
+}

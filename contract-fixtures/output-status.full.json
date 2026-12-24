@@ -1,0 +1,11 @@
+{
+  "blankPending" : true,
+  "blankRequester" : "colourSpace",
+  "blanked" : "remote",
+  "epoch" : "epoch-1",
+  "failure" : "outputUnknown",
+  "idleBlankSeconds" : 300,
+  "owner" : "jsonClient",
+  "ownerConnected" : true,
+  "revision" : 9007199254740993
+}

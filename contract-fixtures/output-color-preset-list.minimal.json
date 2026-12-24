@@ -1,0 +1,16 @@
+{
+  "catalogRevision" : "",
+  "displayId" : "main",
+  "presets" : [
+    {
+      "family" : "device",
+      "group" : "device",
+      "id" : "vendor.new",
+      "implementationStatus" : "unsupported",
+      "label" : "New",
+      "requiresPro" : false,
+      "supported" : false
+    }
+  ],
+  "scope" : "host"
+}

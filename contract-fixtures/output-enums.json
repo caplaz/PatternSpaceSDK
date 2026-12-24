@@ -1,0 +1,19 @@
+{
+  "blankReasons" : [
+    "manual",
+    "idle",
+    "remote"
+  ],
+  "failures" : [
+    "notPresented",
+    "outputUnknown"
+  ],
+  "owners" : [
+    "none",
+    "colourSpace",
+    "calman",
+    "pGenerator",
+    "jsonClient",
+    "local"
+  ]
+}

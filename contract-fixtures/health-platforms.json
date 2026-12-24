@@ -1,0 +1,46 @@
+[
+  {
+    "accepted" : true,
+    "value" : "macOS"
+  },
+  {
+    "accepted" : true,
+    "value" : "Android"
+  },
+  {
+    "accepted" : true,
+    "value" : "visionOS"
+  },
+  {
+    "accepted" : false,
+    "value" : ""
+  },
+  {
+    "accepted" : true,
+    "value" : "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+    "accepted" : false,
+    "value" : "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+    "accepted" : false,
+    "value" : "Android\n"
+  },
+  {
+    "accepted" : false,
+    "value" : "Android"
+  },
+  {
+    "accepted" : false,
+    "value" : "Andr​oid"
+  },
+  {
+    "accepted" : false,
+    "value" : "Android"
+  },
+  {
+    "accepted" : true,
+    "value" : "é"
+  }
+]
