@@ -28,7 +28,8 @@ env:
 jobs:
   publish:
     # Building, testing and publishing share one job, so the tested files are the published files.
-    runs-on: macos-15
+    # Intel: GitHub often has no Apple silicon runner free. The packages do not depend on the CPU.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     permissions:
       contents: write # reserves the version
