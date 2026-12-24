@@ -18,6 +18,8 @@ Swift code is in `swift/`, Kotlin code in `kotlin/`. `Package.swift` must stay a
 
 The Swift package has no third-party dependencies. The Kotlin modules use only kotlinx-coroutines and kotlinx-serialization. Please keep it that way unless the dependency materially improves safety or interoperability and is discussed first.
 
+CI runs the Swift tests when Swift code changes, the Kotlin tests when Kotlin code changes, and the checks between the two when either does. The rules are in `Tools/ci-changes.sh`.
+
 ## Code Guidelines
 
 - Keep public APIs small, typed, and documented in the README or protocol docs.
