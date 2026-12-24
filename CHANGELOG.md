@@ -6,12 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+The next final version is `2.0.0`, for Swift and Kotlin together.
+
+### Breaking (Swift)
+- `PlatformName` is a struct instead of an enum, so that a host on a new platform no longer breaks decoding. `.macOS`, `.iOS` and `.tvOS` still work, and the JSON is unchanged. A `switch` over it now needs a `default`, and `PlatformName(rawValue:)` no longer returns an optional.
+
 ### Added
-- Kotlin SDK preview in `kotlin/`, for JVM and Android hosts: `com.caplaz.patternspace:sdk-core` (models and JSON-RPC) and `com.caplaz.patternspace:sdk-server`. It will be published to GitHub Packages. It is behind the Swift SDK: it speaks protocol `1.1` and reports SDK `0.4.1`, has no client, and does not reassemble WebSocket messages that a client splits into fragments.
-- The Kotlin server limits connections that have not finished the WebSocket handshake to 16 at once and 5 seconds each.
+- `PlatformName.android`.
+- Kotlin SDK in `kotlin/`, for JVM and Android: `sdk-core`, `sdk-server` and `sdk-client`, published to GitHub Packages as `com.caplaz.patternspace`. It covers protocol `1.4` like the Swift SDK. See [Kotlin](README.md#kotlin) for the differences.
+- Tests that hold the languages together: shared message fixtures, a check that every Swift test exists in Kotlin, and `Tools/interop.sh`, which runs each client against the other language's server.
 
 ### Changed
-- The Swift code moved to `swift/`. `Package.swift` stays at the root, and products and modules keep their names, so package users need no change.
+- The Swift code moved to `swift/`. `Package.swift` stays at the root, and products and modules keep their names.
+
+### Kotlin changes since `2.0.0-alpha.1`
+- The alpha had no client, spoke protocol `1.1` and did not reassemble fragmented messages. All three are fixed.
+- The server API changed to match Swift: `platform` is a required argument, output calls receive an `OutputRequestContext`, and `start` returns before the port is open. Use `onListenerEvent` to learn the result.
 
 ## [1.6.0] - 2026-12-16
 

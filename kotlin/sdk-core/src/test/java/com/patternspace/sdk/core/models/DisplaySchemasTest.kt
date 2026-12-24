@@ -5,8 +5,10 @@ import com.patternspace.sdk.core.encode
 import com.patternspace.sdk.core.json.JSONValue
 import com.patternspace.sdk.core.json.PSErrorCode
 import com.patternspace.sdk.core.roundTrip
+import kotlinx.serialization.SerializationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class DisplaySchemasTest {
@@ -168,5 +170,14 @@ class DisplaySchemasTest {
         assertEquals(-32012, PSErrorCode.OUTPUT_COLOR_PRESET_UNSUPPORTED.rawValue)
     }
 
-    @Test fun unknownPlatformStillDecodes() = assertEquals("visionOS", decode<PlatformName>("\"visionOS\"").rawValue)
+    @Test fun knownPlatformsKeepTheirWireForm() {
+        val names = listOf(PlatformName.MAC_OS, PlatformName.IOS, PlatformName.TV_OS, PlatformName.ANDROID)
+        assertEquals("""["macOS","iOS","tvOS","Android"]""", JSONValue.stringify(JSONValue.encode(names)))
+    }
+
+    @Test fun unknownPlatformDecodes() {
+        val json = """{"platform":"visionOS","selectedDisplayId":null,"displays":[]}"""
+        assertEquals("visionOS", decode<DisplayListResult>(json).platform.rawValue)
+        assertThrows(SerializationException::class.java) { decode<List<PlatformName>>("[1]") }
+    }
 }

@@ -7,8 +7,12 @@ Thanks for helping improve PatternSpaceSDK.
 ```bash
 swift test
 swift build
-cd kotlin && ./gradlew build   # needs JDK 21
+(cd kotlin && ./gradlew build)   # needs JDK 21
+Tools/interop.sh                 # each client against the other language's server
+python3 Tools/test-parity.py     # every Swift test needs a Kotlin test of the same name
 ```
+
+A test that cannot exist in Kotlin goes into `Tools/test-parity-exceptions.txt` with the reason. After changing a wire type, regenerate the [shared fixtures](Tools/ContractFixtures/README.md).
 
 Swift code is in `swift/`, Kotlin code in `kotlin/`. `Package.swift` must stay at the root for Swift Package Manager.
 

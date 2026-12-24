@@ -5,7 +5,7 @@
 #   kotlin-registry.sh verify <version> <dir>    compare published JARs with <dir>/<module>.jar
 set -euo pipefail
 command=$1 version=$2
-modules=(sdk-core sdk-server)
+modules=(sdk-core sdk-server sdk-client)
 base=https://maven.pkg.github.com/caplaz/PatternSpaceSDK/com/caplaz/patternspace
 
 get() { curl -sSL --retry 3 -u "$GITHUB_ACTOR:$GITHUB_TOKEN" -o "$2" -w '%{http_code}' "$base/$1"; }

@@ -330,9 +330,9 @@ Returns display inventory and selected display metadata.
 }
 ```
 
-`platform` is `macOS`, `iOS`, or `tvOS`. `connection` is `builtIn`, `wired`, `airPlay`, or `unknown`. `peakWhite` is the stored EDR-relative Peak White value. `effectivePeakWhite` is the value currently in use after non-destructive clamping to the display's current capability.
+`platform` is `macOS`, `iOS`, `tvOS` or `Android`. Clients must accept other names. `connection` is `builtIn`, `wired`, `airPlay`, or `unknown`. `peakWhite` is the stored EDR-relative Peak White value. `effectivePeakWhite` is the value currently in use after non-destructive clamping to the display's current capability.
 
-`platform` is a strict, closed enumeration. A client built on SDK 1.2.0 or earlier cannot decode a `"tvOS"` host from `display.list` or `capabilities.list`, and fails to decode the whole response. Upgrade clients to SDK 1.3.0 before the tvOS app is released.
+Before SDK 2.0.0 the Swift SDK treated `platform` as a closed enumeration and failed to decode the whole response of `display.list` and `capabilities.list` for a name it did not know: `"tvOS"` up to SDK 1.2.0, `"Android"` in all of 1.x. Upgrade clients to SDK 2.0.0 before they meet an Android host.
 
 Preset IDs are open strings. `supportedOutputColorPresetIds` is a quick display-entry summary; clients that need labels, groups, support reasons, or color-science details should call the preset catalog methods below. The arrays in this document are illustrative and are not exhaustive; use `display.listOutputColorPresets` for the live catalog.
 

@@ -2,7 +2,7 @@
 
 Swift and Kotlin SDK for [PatternSpace Link](Documentation/Protocol.md), the native JSON-RPC protocol over WebSocket.
 
-This page describes the Swift SDK. For Kotlin, see [Kotlin preview](#kotlin-preview).
+The first part of this page describes the Swift SDK. For Kotlin, see [Kotlin](#kotlin).
 
 PatternSpaceSDK gives calibration tools and automation clients a typed Swift interface for discovering PatternSpace devices, connecting over WebSocket, displaying patterns, querying capabilities, inspecting richer device/display state, adjusting Peak White, discovering output color presets, blanking and resuming output, sending unscaled output codes, uploading calibration LUTs, and receiving live status events.
 
@@ -516,7 +516,7 @@ See [Calibration LUT upload](Documentation/LUTUpload.md) for the message order, 
 
 The SDK runs on macOS, iOS, and tvOS. The Apple TV build is a receiver: it runs the server side of the protocol, listens for PatternSpace Link, UPGCI, PGenerator and Light Illusion Network, and shows the patches full screen.
 
-A tvOS host reports its platform as `"tvOS"` in `capabilities.list` and `display.list`. `PlatformName` is a strict, closed enumeration, so a client built on SDK 1.2.0 or earlier fails to decode a tvOS host's response. Upgrade clients to SDK 1.3.0 before the tvOS app is released.
+A tvOS host reports its platform as `"tvOS"` in `capabilities.list` and `display.list`. An Android host reports `"Android"`. From SDK 2.0.0, `PlatformName` accepts names it does not know. Before that it was a closed enumeration: a Swift client on SDK 1.2.0 or earlier cannot decode the response of a tvOS host, and one on 1.x cannot decode that of an Android host.
 
 ## Signal transparency (SDK 1.1.0)
 
@@ -528,19 +528,40 @@ When `features.signalProbe == true` and the snapshot provides authorization, an 
 
 See [Signal transparency](Documentation/SignalTransparency.md) for the schema, bounds, forward compatibility and host obligations. The evidence schema is independently versioned and unchanged by the JSON protocol's move to 1.4.
 
-## Kotlin preview
+## Kotlin
 
-`kotlin/` contains an early Kotlin SDK for JVM and Android hosts. It is behind the Swift SDK:
-
-- It speaks protocol `1.1` and reports SDK `0.4.1`.
-- It has a server but no client.
-- It does not reassemble WebSocket messages that a client splits into fragments, as some calibration software does for LUT uploads.
-- Its API will change before the first stable release.
+`kotlin/` contains the same SDK for JVM and Android apps. It speaks protocol `1.4`, and every Swift test has a Kotlin test of the same name.
 
 | Package | Purpose |
 | --- | --- |
 | `com.caplaz.patternspace:sdk-core` | Models, JSON-RPC envelopes and events |
+| `com.caplaz.patternspace:sdk-client` | Client with typed namespaces and verified discovery; includes `sdk-core` |
 | `com.caplaz.patternspace:sdk-server` | WebSocket server; includes `sdk-core` |
+
+`2.0.0-alpha.1` is older than this description: it has no client and speaks protocol `1.1`.
+
+```kotlin
+val client = PatternSpaceClient(PatternSpaceService("Studio", "192.0.2.10", 7878), token = "your-token")
+client.connect()
+scope.launch {
+    client.events.collect { event ->
+        if (event is PatternSpaceEvent.ConnectionFailed) println("Connecting again: ${event.error.message}")
+    }
+}
+
+try {
+    client.pattern.displayColor(PSColor(1.0, 0.0, 0.0), BitDepth.TEN, size = 10.0)
+} catch (error: PatternSpaceClientError.Disconnected) {
+    // The client connects again by itself. It does not repeat the call.
+}
+client.disconnect()
+```
+
+[Main.kt](Tools/kotlin-consumer/src/main/kotlin/Main.kt) shows a complete host and client. Differences from Swift:
+
+- The SDK does not contain a DNS-SD browser or advertiser, because the JVM has none. On Android, implement `ServiceBrowser` with `NsdManager` and pass it to `PatternSpaceDiscovery`; to advertise a server, register `PatternSpaceServer.SERVICE_TYPE` with its `serviceAttributes`.
+- A call that gets no answer within 30 seconds fails with `PatternSpaceClientError.TimedOut`.
+- `ConnectionFailed` carries `PatternSpaceClientError.ConnectionRefused` with HTTP status 401 when the token is wrong.
 
 Releases are published to GitHub Packages. GitHub asks for a token even to download a public package: create a [classic personal access token](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry) with the `read:packages` scope and keep it in `~/.gradle/gradle.properties`, never in your project.
 
@@ -562,11 +583,12 @@ dependencyResolutionManagement {
 
 // build.gradle.kts
 dependencies {
+    implementation("com.caplaz.patternspace:sdk-client:<version>")
     implementation("com.caplaz.patternspace:sdk-server:<version>")
 }
 ```
 
-You can also build from source with `includeBuild("<checkout>/kotlin")`. [Main.kt](Tools/kotlin-consumer/src/main/kotlin/Main.kt) shows a complete host. The modules emit Java 17 bytecode.
+You can also build from source with `includeBuild("<checkout>/kotlin")`. The modules emit Java 17 bytecode.
 
 ## Development
 

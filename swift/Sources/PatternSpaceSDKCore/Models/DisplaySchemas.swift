@@ -1,10 +1,15 @@
 import Foundation
 
-/// Platform on which PatternSpace is running.
-public enum PlatformName: String, Codable, Sendable, Equatable {
-    case macOS
-    case iOS
-    case tvOS
+/// Platform on which PatternSpace is running. A newer host may name one that is not listed here.
+public struct PlatformName: RawRepresentable, Codable, Hashable, Sendable {
+    public let rawValue: String
+
+    public init(rawValue: String) { self.rawValue = rawValue }
+
+    public static let macOS = PlatformName(rawValue: "macOS")
+    public static let iOS = PlatformName(rawValue: "iOS")
+    public static let tvOS = PlatformName(rawValue: "tvOS")
+    public static let android = PlatformName(rawValue: "Android")
 }
 
 /// Physical or logical connection type for a display.

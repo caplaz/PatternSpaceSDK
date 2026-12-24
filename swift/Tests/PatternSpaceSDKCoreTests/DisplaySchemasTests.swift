@@ -369,6 +369,17 @@ import Testing
         #expect(try JSONDecoder().decode(PlatformName.self, from: data) == .tvOS)
     }
 
+    @Test func knownPlatformsKeepTheirWireForm() throws {
+        let names: [PlatformName] = [.macOS, .iOS, .tvOS, .android]
+        #expect(String(decoding: try JSONEncoder().encode(names), as: UTF8.self) == #"["macOS","iOS","tvOS","Android"]"#)
+    }
+
+    @Test func unknownPlatformDecodes() throws {
+        let json = Data(#"{"platform":"visionOS","selectedDisplayId":null,"displays":[]}"#.utf8)
+        #expect(try JSONDecoder().decode(DisplayListResult.self, from: json).platform.rawValue == "visionOS")
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode([PlatformName].self, from: Data("[1]".utf8)) }
+    }
+
     @Test func displayErrorCodesAreStable() {
         #expect(PSErrorCode.displayNotFound.rawValue == -32007)
         #expect(PSErrorCode.peakWhiteOutOfRange.rawValue == -32008)

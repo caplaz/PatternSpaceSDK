@@ -26,6 +26,20 @@ jobs:
       - name: Test
         run: swift test
 
+      - name: Compare the shared message fixtures with the Swift types
+        run: |
+          swift run --package-path Tools/ContractFixtures ContractFixtures contract-fixtures
+          [ -z "$(git status --porcelain contract-fixtures)" ] || { git diff contract-fixtures; exit 1; }
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Run Swift and Kotlin against each other
+        run: Tools/interop.sh
+
   kotlin:
     name: Kotlin test
     runs-on: ubuntu-latest
@@ -39,6 +53,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+
+      - name: Check that Kotlin has every Swift test
+        run: python3 Tools/test-parity.py
 
       - name: Test
         working-directory: kotlin

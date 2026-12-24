@@ -10,6 +10,13 @@ let package = Package(
         .executableTarget(
             name: "ContractFixtures",
             dependencies: [.product(name: "PatternSpaceSDKCore", package: "PatternSpaceSDK")]
+        ),
+        .executableTarget(
+            name: "SDKInterop",
+            dependencies: [
+                .product(name: "PatternSpaceSDKClient", package: "PatternSpaceSDK"),
+                .product(name: "PatternSpaceSDKServer", package: "PatternSpaceSDK"),
+            ]
         )
     ]
 )
