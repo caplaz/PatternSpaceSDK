@@ -39,22 +39,47 @@ struct FragmentedLUTUploadTests {
         }
         try server.start(port: port, deviceName: "PatternSpaceSDK fragmented upload")
         defer { server.stop() }
-        let connection = NWConnection(
-            host: .ipv4(.loopback), port: try #require(NWEndpoint.Port(rawValue: port)), using: .tcp)
-        let timeout = Task {
+        let bindTimeout = Task {
             try await Task.sleep(for: .seconds(5))
             events.finish()
+        }
+        defer { bindTimeout.cancel() }
+        var iterator = ready.makeAsyncIterator()
+        try #require(await iterator.next() == true)
+        let connection = try await connect(to: try #require(NWEndpoint.Port(rawValue: port)))
+        let timeout = Task {
+            try await Task.sleep(for: .seconds(5))
             connection.cancel()
         }
         defer { timeout.cancel(); connection.cancel() }
-        var iterator = ready.makeAsyncIterator()
-        try #require(await iterator.next() == true)
-        connection.start(queue: .global())
         let upgrade = "GET /patternspace HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n"
             + "Upgrade: websocket\r\nConnection: Upgrade\r\n"
             + "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n"
             + "Authorization: Bearer test-token\r\n\r\n"
         try await body(connection, delegate, Data(upgrade.utf8))
+    }
+
+    /// macOS 26 can refuse a connection for a moment after the listener reported `.ready`.
+    private func connect(to port: NWEndpoint.Port) async throws -> NWConnection {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while true {
+            let connection = NWConnection(host: .ipv4(.loopback), port: port, using: .tcp)
+            let (states, continuation) = AsyncStream<NWConnection.State>.makeStream()
+            connection.stateUpdateHandler = { continuation.yield($0) }
+            connection.start(queue: .global())
+            for await state in states {
+                let refusal: NWError
+                switch state {
+                case .ready: return connection
+                case .waiting(let error), .failed(let error): refusal = error
+                default: continue
+                }
+                connection.cancel()
+                try #require(refusal == .posix(.ECONNREFUSED) && ContinuousClock.now < deadline, "\(refusal)")
+                break
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     private func paddedHeader(_ upgrade: Data, size: Int) -> Data {
