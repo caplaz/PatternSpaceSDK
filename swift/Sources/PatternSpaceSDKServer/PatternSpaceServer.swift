@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import dnssd
 import PatternSpaceSDKCore
 
 /// Why a registered client's lifecycle ended.
@@ -51,6 +52,8 @@ public final class PatternSpaceServer: @unchecked Sendable {
     private let listenerQueue = DispatchQueue(label: "PatternSpaceServer.listener")
     /// Internal so tests can shorten the retry window.
     var bindRetryPolicy = ListenerBindRetryPolicy.standard
+    /// Internal so tests can make the system report a name conflict.
+    var noAutoRename = false
     /// Every accepted socket, retained until its close is observed. Pending,
     /// registered and evicted-but-not-yet-closed connections all live here;
     /// `ClientConnection.lifecycle` distinguishes them.
@@ -89,7 +92,9 @@ public final class PatternSpaceServer: @unchecked Sendable {
     /// asynchronous: `start()` returning only means the bind was scheduled.
     /// A bind that fails because the port is still in use (typically a server
     /// on the same port that was just stopped) is retried for about two seconds
-    /// before `.failed` is reported. Never called once `stop()` has begun.
+    /// before `.failed` is reported. When another device takes the Bonjour name,
+    /// the server listens again under a new one and reports `.ready` again.
+    /// Never called once `stop()` has begun.
     ///
     /// Serialized with the client lifecycle callbacks on an internal queue,
     /// under the same constraints: keep it short, hop to your own actor or
@@ -172,11 +177,13 @@ public final class PatternSpaceServer: @unchecked Sendable {
             throw NWError.posix(.EINVAL)
         }
         let listener = try NWListener(using: parameters, on: endpointPort)
-        listener.service = NWListener.Service(
+        var service = NWListener.Service(
             name: deviceName,
             type: "_patternspace._tcp",
             txtRecord: NWTXTRecord(serviceTXTRecord())
         )
+        service.noAutoRename = noAutoRename
+        listener.service = service
         listener.newConnectionHandler = { [weak self] connection in
             self?.accept(connection)
         }
@@ -214,9 +221,11 @@ public final class PatternSpaceServer: @unchecked Sendable {
             deliver(.ready, generation: generation)
         case .failed(let error):
             listener.cancel()
-            if case .posix(.EADDRINUSE) = error, attempt < bindRetryPolicy.maxRetries {
+            let isNameTaken = error == .dns(DNSServiceErrorType(kDNSServiceErr_NameConflict))
+            if isNameTaken || error == .posix(.EADDRINUSE), attempt < bindRetryPolicy.maxRetries {
+                let nextName = isNameTaken ? Self.alternative(to: deviceName) : deviceName
                 listenerQueue.asyncAfter(deadline: .now() + bindRetryPolicy.delay) { [weak self] in
-                    self?.retryBind(port: port, deviceName: deviceName,
+                    self?.retryBind(port: port, deviceName: nextName,
                                     generation: generation, attempt: attempt + 1)
                 }
                 return
@@ -227,6 +236,14 @@ public final class PatternSpaceServer: @unchecked Sendable {
         default:
             break
         }
+    }
+
+    /// "Mac" becomes "Mac (2)", and that becomes "Mac (3)". Usually the system does this by itself.
+    static func alternative(to name: String) -> String {
+        guard let suffix = name.wholeMatch(of: #/(.*) \((\d+)\)/#), let number = Int(suffix.2) else {
+            return "\(name) (2)"
+        }
+        return "\(suffix.1) (\(number &+ 1))"
     }
 
     /// Runs on `listenerQueue`.

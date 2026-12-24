@@ -20,6 +20,9 @@ The next final version is `2.0.0`, for Swift and Kotlin together.
 - The README covers both languages. The longer Swift examples moved to the [Swift guide](Documentation/Swift.md), which has a Kotlin counterpart.
 - The Swift code moved to `swift/`. `Package.swift` stays at the root, and products and modules keep their names.
 
+### Fixed
+- The Swift server no longer stops listening when another device on the network has the same Bonjour name. It listens again as "Name (2)" and reports `.ready` again.
+
 ### Kotlin changes since `2.0.0-alpha.1`
 - The alpha had no client, spoke protocol `1.1` and did not reassemble fragmented messages. All three are fixed.
 - The server API changed to match Swift: `platform` is a required argument, output calls receive an `OutputRequestContext`, and `start` returns before the port is open. Use `onListenerEvent` to learn the result.
