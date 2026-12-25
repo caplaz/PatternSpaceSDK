@@ -6,5 +6,5 @@ public enum PatternSpaceProtocolMetadata {
     public static let protocolVersion = "1.4"
 
     /// SDK package version exposing this protocol surface.
-    public static let sdkVersion = "1.6.0"
+    public static let sdkVersion = "2.0.0"
 }
