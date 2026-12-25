@@ -7,6 +7,7 @@ import org.junit.Test
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketException
 
 /**
  * A host counts a client as connected when it accepts the upgrade request, a moment before the client has
@@ -32,9 +33,13 @@ class DisconnectWhileConnectingTest {
                     transport.disconnect()
                     transport.flush()
                     if (reply == Reply.AFTER_DISCONNECT) runCatching { socket.accept(head) }
-                    // Throws when nothing arrives for 5 seconds.
+                    // A reset is a close too: the system sends one when the reply finds the socket closed.
+                    // When nothing arrives for 5 seconds, this throws SocketTimeoutException.
                     val input = socket.getInputStream()
-                    while (input.read() != -1) Unit
+                    try {
+                        while (input.read() != -1) Unit
+                    } catch (_: SocketException) {
+                    }
                 }
             }
         }
