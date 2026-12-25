@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-The next final version is `2.0.0`, for Swift and Kotlin together.
+## [2.0.0] - 2026-12-24
+
+The first version for Swift and Kotlin together. The protocol stays at `1.4`.
 
 ### Breaking (Swift)
 - `PlatformName` is a struct instead of an enum, so that a host on a new platform no longer breaks decoding. `.macOS`, `.iOS` and `.tvOS` still work, and the JSON is unchanged. A `switch` over it now needs a `default`, and `PlatformName(rawValue:)` no longer returns an optional.

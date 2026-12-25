@@ -59,7 +59,7 @@ let package = Package(
     name: "MyTool",
     platforms: [.macOS(.v13), .iOS(.v16), .tvOS(.v16)],
     dependencies: [
-        .package(url: "https://github.com/caplaz/PatternSpaceSDK.git", from: "1.6.0")
+        .package(url: "https://github.com/caplaz/PatternSpaceSDK.git", from: "2.0.0")
     ],
     targets: [
         .executableTarget(
@@ -73,8 +73,6 @@ let package = Package(
 ```
 
 ### Kotlin
-
-The first stable Kotlin release will be `2.0.0`. The pre-release `2.0.0-alpha.1` is older than this page: it has no client and speaks protocol `1.1`.
 
 GitHub asks for a token even to download a public package. Create a [classic personal access token](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry) with the `read:packages` scope and keep it in `~/.gradle/gradle.properties`, never in your project.
 
@@ -96,8 +94,8 @@ dependencyResolutionManagement {
 
 // build.gradle.kts
 dependencies {
-    implementation("com.caplaz.patternspace:sdk-client:<version>")
-    implementation("com.caplaz.patternspace:sdk-server:<version>")
+    implementation("com.caplaz.patternspace:sdk-client:2.0.0")
+    implementation("com.caplaz.patternspace:sdk-server:2.0.0")
 }
 ```
 
