@@ -43,7 +43,8 @@ class WebSocketClientIntegrationTest {
     private fun <T> LiveServer.withClient(token: String? = TOKEN, body: suspend (PatternSpaceClient) -> T): T {
         val client = connect(token)
         try {
-            return runBlocking { withTimeout(10_000) { body(client) } }
+            // The largest LUT upload takes 2 to 3 seconds on a Mac and up to 18 on slow cores.
+            return runBlocking { withTimeout(30_000) { body(client) } }
         } finally {
             client.disconnect()
         }
