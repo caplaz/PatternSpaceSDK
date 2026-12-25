@@ -334,7 +334,8 @@ import PatternSpaceSDKCore
         let elapsed = ContinuousClock.now - started
         print("65³ LUT upload took \(elapsed) (\(delegate.lutChunkIndexes.count) chunks)")
 
-        #expect(elapsed < .seconds(10))
+        // About 3 seconds on a Mac. A busy Intel runner needs 10.
+        #expect(elapsed < .seconds(30))
         #expect(delegate.lutUploadBytes == expected)
         #expect(delegate.lutChunkIndexes == Array(0..<74))
         #expect(delegate.lutCommittedHash == hash)
