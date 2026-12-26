@@ -47,12 +47,12 @@ import Testing
         server.setResponder { request in
             (request["id"] as? String).map { #"{"jsonrpc":"2.0","id":"\#($0)","result":true}"# }
         }
-        let client = makeClient(server, path, callTimeout: 0.5)
+        let client = makeClient(server, path, callTimeout: 1)
         defer { client.disconnect() }
         client.connect()
 
         try await client.pattern.clear()
-        try await Task.sleep(for: .milliseconds(800))
+        try await Task.sleep(for: .milliseconds(1500))
         try await client.pattern.clear()
         #expect(server.connectionCount == 1)
     }

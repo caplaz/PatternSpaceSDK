@@ -60,8 +60,13 @@ import PatternSpaceSDKCore
                 outputRange: "full", currentPatternId: nil, sourceActive: true, authenticated: authenticated
             )
         }
+        let (listening, events) = AsyncStream.makeStream(of: Bool.self)
+        server.onListenerEvent = { event in
+            if case .ready = event { events.yield(true) } else { events.yield(false) }
+        }
         try server.start(port: port, deviceName: "PatternSpaceSDK order test")
         defer { server.stop() }
+        try #require(await listening.first { _ in true } == true)
         let client = URLSession.shared.webSocketTask(with: URL(string: "ws://127.0.0.1:\(port)/patternspace")!)
         client.resume()
         defer { client.cancel() }
