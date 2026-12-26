@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- The Swift server hands requests to its delegate in the order the client sent them. Before, patches sent quickly could be shown in another order, and the wrong one could stay on the screen. The Kotlin server already did this.
+
 ## [2.0.0] - 2026-12-24
 
 The first version for Swift and Kotlin together. The protocol stays at `1.4`.

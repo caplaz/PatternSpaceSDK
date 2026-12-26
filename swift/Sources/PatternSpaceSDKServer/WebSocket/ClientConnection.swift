@@ -31,6 +31,7 @@ final class ClientConnection: @unchecked Sendable {
     private var headerBuffer = Data()
     private var frameBuffer = Data()
     private var assembler = WebSocketMessageAssembler()
+    private let requests = RequestQueue()
     private var requestCount = 0
     private var windowStart = Date()
     /// Set once a final message is queued; later input is ignored.
@@ -170,8 +171,13 @@ final class ClientConnection: @unchecked Sendable {
             // keep the original client ID even after this client is replaced.
             let context = OutputRequestContext(clientID: id)
             let dispatcher = dispatcher
-            Task {
-                let response = await dispatcher.dispatch(payload, context: context)
+            requests.append(payload)
+            // One priority for all: an actor lets a higher one go first, and a task otherwise takes
+            // the one of the network thread, which changes.
+            Task(priority: .userInitiated) { @RequestOrder in
+                // Tasks can start in another order than they were created.
+                let oldest = requests.removeFirst()
+                let response = await dispatcher.dispatchInOrder(oldest, context: context)
                 send(WebSocketFrameCodec.encode(WebSocketFrame(opcode: .text, payload: response)))
             }
         case .pong(let payload):

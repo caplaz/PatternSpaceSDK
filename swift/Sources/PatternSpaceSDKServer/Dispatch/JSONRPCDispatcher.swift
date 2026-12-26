@@ -64,6 +64,10 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
     ///   - context: Server-generated identity of the sending client. Output
     ///     writes forward it to the delegate; read handlers ignore it.
     public func dispatch(_ data: Data, context: OutputRequestContext) async -> Data {
+        await dispatchInOrder(data, context: context)
+    }
+
+    @RequestOrder func dispatchInOrder(_ data: Data, context: OutputRequestContext) async -> Data {
         // Stage 1: JSON syntax. Any failure → -32700, id is null per spec §5.
         guard let raw = try? JSONDecoder().decode(JSONValue.self, from: data) else {
             return errorResponseNullId(code: .parseError)
@@ -114,7 +118,7 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
 
     // MARK: - Routing
 
-    private func route(method: String, params: JSONValue?,
+    @RequestOrder private func route(method: String, params: JSONValue?,
                        context: OutputRequestContext) async throws -> JSONValue {
         guard let route = JSONRPCRoute(rawValue: method) else {
             throw PSDispatchError(.methodNotFound)
@@ -152,7 +156,7 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         guard delegate?.isSourceActive == true else { throw PSDispatchError(.sourceNotActive) }
     }
 
-    private func handleDisplay(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
+    @RequestOrder private func handleDisplay(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
         guard let id = params?.object?["patternId"]?.string else {
             throw PSDispatchError(.invalidParams, message: "patternId (string) is required")
         }
@@ -162,7 +166,7 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         return .object(["patternId": .string(id)])
     }
 
-    private func handleDisplayColor(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
+    @RequestOrder private func handleDisplayColor(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
         let obj = params?.object ?? [:]
         guard let r = obj["r"]?.number, let g = obj["g"]?.number, let b = obj["b"]?.number,
               let bdInt = obj["bitDepth"]?.int else {
@@ -190,7 +194,7 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         return try patternResult(rangeScaling)
     }
 
-    private func handleDisplayPatch(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
+    @RequestOrder private func handleDisplayPatch(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
         let patch = try InputValidator.patch(params)
         try requireRangeScalingSupport(patch.rangeScaling)
         try requireSourceActive()
@@ -211,7 +215,7 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         return try encodeToJSONValue(RangeScalingResult(rangeScaling: rangeScaling))
     }
 
-    private func handleClear(context: OutputRequestContext) async throws -> JSONValue {
+    @RequestOrder private func handleClear(context: OutputRequestContext) async throws -> JSONValue {
         try requireSourceActive()
         try await delegate?.clearDisplay(context: context)
         return .object([:])
@@ -229,7 +233,7 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         }
     }
 
-    private func handleOutputBlank(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
+    @RequestOrder private func handleOutputBlank(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
         try requireNoParams(params)
         try requireSourceActive()
         guard let status = try await delegate?.blankOutput(context: context) else {
@@ -238,7 +242,7 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         return try encodeToJSONValue(status)
     }
 
-    private func handleOutputResume(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
+    @RequestOrder private func handleOutputResume(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
         try requireNoParams(params)
         try requireSourceActive()
         guard let status = try await delegate?.resumeOutput(context: context) else {
@@ -249,7 +253,7 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
 
     // MARK: - Read handlers
 
-    private func handleList(_ params: JSONValue?) async throws -> JSONValue {
+    @RequestOrder private func handleList(_ params: JSONValue?) async throws -> JSONValue {
         let obj = params?.object ?? [:]
         let category    = obj["category"]?.string
         let subcategory = obj["subcategory"]?.string
@@ -261,7 +265,7 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         return .object(["patterns": .array(items)])
     }
 
-    private func handleGet(_ params: JSONValue?) async throws -> JSONValue {
+    @RequestOrder private func handleGet(_ params: JSONValue?) async throws -> JSONValue {
         guard let id = params?.object?["patternId"]?.string else {
             throw PSDispatchError(.invalidParams, message: "patternId (string) is required")
         }
@@ -273,21 +277,21 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
                          "category": .string(p.category), "subcategory": .string(p.subcategory)])
     }
 
-    private func handleDeviceInfo() async throws -> JSONValue {
+    @RequestOrder private func handleDeviceInfo() async throws -> JSONValue {
         guard let info = try await delegate?.deviceInfo() else {
             throw PSDispatchError(.internalError)
         }
         return try encodeToJSONValue(info)
     }
 
-    private func handleDeviceStatus() async throws -> JSONValue {
+    @RequestOrder private func handleDeviceStatus() async throws -> JSONValue {
         guard let status = try await delegate?.deviceStatus() else {
             throw PSDispatchError(.internalError)
         }
         return try encodeToJSONValue(status)
     }
 
-    private func handleCapabilities() async throws -> JSONValue {
+    @RequestOrder private func handleCapabilities() async throws -> JSONValue {
         guard let capabilities = try await delegate?.capabilities() else {
             throw PSDispatchError(.internalError)
         }
@@ -296,13 +300,13 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
 
     // MARK: - Display handlers
 
-    private func handleDisplayList() async throws -> JSONValue {
+    @RequestOrder private func handleDisplayList() async throws -> JSONValue {
         let result = try await delegate?.listDisplays()
             ?? DisplayListResult(platform: .macOS, selectedDisplayId: nil, displays: [])
         return try encodeToJSONValue(result)
     }
 
-    private func handleSetPeakWhite(_ params: JSONValue?) async throws -> JSONValue {
+    @RequestOrder private func handleSetPeakWhite(_ params: JSONValue?) async throws -> JSONValue {
         let obj = params?.object ?? [:]
         guard let displayId = obj["displayId"]?.string, !displayId.isEmpty else {
             throw PSDispatchError(.invalidParams, message: "displayId (string) is required")
@@ -317,7 +321,7 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         return try encodeToJSONValue(display)
     }
 
-    private func handleListOutputColorPresets(_ params: JSONValue?) async throws -> JSONValue {
+    @RequestOrder private func handleListOutputColorPresets(_ params: JSONValue?) async throws -> JSONValue {
         guard let displayId = params?.object?["displayId"]?.string, !displayId.isEmpty else {
             throw PSDispatchError(.invalidParams, message: "displayId (string) is required")
         }
@@ -327,7 +331,7 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         return try encodeToJSONValue(result)
     }
 
-    private func handleGetOutputColorPreset(_ params: JSONValue?) async throws -> JSONValue {
+    @RequestOrder private func handleGetOutputColorPreset(_ params: JSONValue?) async throws -> JSONValue {
         let obj = params?.object ?? [:]
         guard let displayId = obj["displayId"]?.string, !displayId.isEmpty else {
             throw PSDispatchError(.invalidParams, message: "displayId (string) is required")
@@ -346,7 +350,7 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         return try encodeToJSONValue(result)
     }
 
-    private func handleSetOutputColorPreset(_ params: JSONValue?) async throws -> JSONValue {
+    @RequestOrder private func handleSetOutputColorPreset(_ params: JSONValue?) async throws -> JSONValue {
         let obj = params?.object ?? [:]
         guard let displayId = obj["displayId"]?.string, !displayId.isEmpty else {
             throw PSDispatchError(.invalidParams, message: "displayId (string) is required")
@@ -365,7 +369,7 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
         return try encodeToJSONValue(result)
     }
 
-    private func handleSetMeasurementRange(_ params: JSONValue?) async throws -> JSONValue {
+    @RequestOrder private func handleSetMeasurementRange(_ params: JSONValue?) async throws -> JSONValue {
         let obj = params?.object ?? [:]
         guard let displayId = obj["displayId"]?.string, !displayId.isEmpty else {
             throw PSDispatchError(.invalidParams, message: "displayId (string) is required")
