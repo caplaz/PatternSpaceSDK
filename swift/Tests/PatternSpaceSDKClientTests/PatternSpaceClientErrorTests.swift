@@ -13,6 +13,11 @@ import PatternSpaceSDKClient
         #expect(error.localizedDescription == "The server closed the connection")
     }
 
+    @Test func connectionRefusedErrorDescription() {
+        #expect(PatternSpaceClientError.connectionRefused(httpStatus: 401).errorDescription
+                == "The host refused the connection (HTTP 401)")
+    }
+
     @Test func featureUnavailableErrorDescription() {
         #expect(PatternSpaceClientError.featureUnavailable("calibrationLUTUpload").errorDescription
                 == "The host does not support calibrationLUTUpload")

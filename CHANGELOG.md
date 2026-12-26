@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- `PatternSpaceClientError.connectionRefused(httpStatus:)` in Swift, as in Kotlin. Status `401` means a missing or wrong pairing code. Before, the Swift client only reported a bad response from the server. An exhaustive `switch` over the error needs the new case.
+
 ### Fixed
 - The Swift server hands requests to its delegate in the order the client sent them. Before, patches sent quickly could be shown in another order, and the wrong one could stay on the screen. The Kotlin server already did this.
 

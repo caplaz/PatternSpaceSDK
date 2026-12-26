@@ -12,6 +12,11 @@ class PatternSpaceClientErrorTest {
         assertEquals("The server closed the connection", error.localizedMessage)
     }
 
+    @Test fun connectionRefusedErrorDescription() = assertEquals(
+        "The host refused the connection (HTTP 401)",
+        PatternSpaceClientError.ConnectionRefused(401).message,
+    )
+
     @Test fun featureUnavailableErrorDescription() = assertEquals(
         "The host does not support calibrationLUTUpload",
         PatternSpaceClientError.FeatureUnavailable("calibrationLUTUpload").message,
