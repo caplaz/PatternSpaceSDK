@@ -7,6 +7,8 @@ final class JSONRPCSession: @unchecked Sendable {
     private struct Pending {
         let continuation: CheckedContinuation<(result: JSONValue, generation: UInt64), Error>
         var generation: UInt64?
+        /// Ends the wait when the host stays silent.
+        let timeout: Task<Void, Never>
     }
 
     private var pending: [String: Pending] = [:]
@@ -19,6 +21,11 @@ final class JSONRPCSession: @unchecked Sendable {
     /// it came from, so an answer from a socket that has since ended is not cached.
     private var lastEndedGeneration: UInt64 = 0
     var onNotification: ((String, JSONValue?) -> Void)?
+    private let callTimeout: TimeInterval
+
+    init(callTimeout: TimeInterval = 30) {
+        self.callTimeout = callTimeout
+    }
 
     /// Returns the host's capabilities, fetching them once per connection.
     ///
@@ -95,24 +102,40 @@ final class JSONRPCSession: @unchecked Sendable {
         let data = try encoder.encode(request)
 
         return try await withCheckedThrowingContinuation { continuation in
-            lock.lock()
-            pending[id] = Pending(continuation: continuation)
-            lock.unlock()
+            // The lock keeps a very short time limit from ending before the entry is stored.
+            lock.withLock {
+                pending[id] = Pending(continuation: continuation, timeout: Task { [weak self, callTimeout] in
+                    try? await Task.sleep(for: .seconds(callTimeout))
+                    guard !Task.isCancelled else { return }
+                    self?.timeOut(id: id, method: method, via: transport)
+                })
+            }
             // Runs on the transport queue, before the write and before any
             // response or disconnect of that generation can be delivered.
             transport.send(data) { [weak self] generation in
                 guard let self else { return }
-                self.lock.lock()
                 guard let generation else {
-                    let rejected = self.pending.removeValue(forKey: id)
-                    self.lock.unlock()
-                    rejected?.continuation.resume(throwing: PatternSpaceClientError.disconnected)
+                    self.takePending(id)?.continuation.resume(throwing: PatternSpaceClientError.disconnected)
                     return
                 }
-                self.pending[id]?.generation = generation
-                self.lock.unlock()
+                self.lock.withLock { self.pending[id]?.generation = generation }
             }
         }
+    }
+
+    /// Removes a request, so that only the caller can settle it.
+    private func takePending(_ id: String) -> Pending? {
+        let entry = lock.withLock { pending.removeValue(forKey: id) }
+        entry?.timeout.cancel()
+        return entry
+    }
+
+    /// Fails a request without an answer, and its connection: a host that stays silent once may be gone.
+    private func timeOut(id: String, method: String, via transport: WebSocketTransport) {
+        guard let entry = takePending(id) else { return }
+        let error = PatternSpaceClientError.timedOut(method)
+        entry.continuation.resume(throwing: error)
+        if let generation = entry.generation { transport.fail(generation: generation, error) }
     }
 
     func receive(data: Data) {
@@ -124,15 +147,10 @@ final class JSONRPCSession: @unchecked Sendable {
             return
         }
 
-        guard let id = object["id"]?.string else { return }
-        lock.lock()
-        let entry = pending.removeValue(forKey: id)
-        let continuation = entry?.continuation
-        let generation = entry?.generation ?? 0
-        lock.unlock()
+        guard let id = object["id"]?.string, let entry = takePending(id) else { return }
 
         if let result = object["result"] {
-            continuation?.resume(returning: (result, generation))
+            entry.continuation.resume(returning: (result, entry.generation ?? 0))
         } else if let errorObject = object["error"]?.object,
                   let code = errorObject["code"]?.int,
                   let message = errorObject["message"]?.string {
@@ -141,18 +159,18 @@ final class JSONRPCSession: @unchecked Sendable {
             let error = PSDispatchError(PSErrorCode(rawValue: code) ?? .internalError,
                                         message: message,
                                         data: errorObject["data"])
-            continuation?.resume(throwing: error)
+            entry.continuation.resume(throwing: error)
+        } else {
+            entry.continuation.resume(throwing: PatternSpaceClientError.invalidResponse(
+                "the answer has neither a result nor an error"))
         }
     }
 
     /// Fails only the requests written to socket `generation`; requests of
     /// other generations, or not yet accepted by the transport, are untouched.
     func failPending(generation: UInt64, with error: Error) {
-        lock.lock()
-        let ids = pending.filter { $0.value.generation == generation }.map(\.key)
-        let failed = ids.compactMap { pending.removeValue(forKey: $0)?.continuation }
-        lock.unlock()
-        failed.forEach { $0.resume(throwing: error) }
+        let ids = lock.withLock { pending.filter { $0.value.generation == generation }.map(\.key) }
+        ids.compactMap(takePending).forEach { $0.continuation.resume(throwing: error) }
     }
 }
 

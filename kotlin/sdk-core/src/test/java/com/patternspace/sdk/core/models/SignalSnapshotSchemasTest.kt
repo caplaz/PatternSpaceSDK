@@ -28,7 +28,7 @@ class SignalSnapshotSchemasTest {
         assertThrows(E::class.java) { block() }
 
     @Test fun minorSDKReleaseRetainsProtocolVersion() {
-        assertEquals("2.0.0", PatternSpaceProtocolMetadata.sdkVersion)
+        assertEquals("2.1.0", PatternSpaceProtocolMetadata.sdkVersion)
         assertEquals("1.4", PatternSpaceProtocolMetadata.protocolVersion)
     }
 

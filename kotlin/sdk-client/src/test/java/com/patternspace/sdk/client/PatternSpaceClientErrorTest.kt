@@ -17,6 +17,9 @@ class PatternSpaceClientErrorTest {
         PatternSpaceClientError.ConnectionRefused(401).message,
     )
 
+    @Test fun timedOutErrorDescription() =
+        assertEquals("The host did not answer device.status in time", PatternSpaceClientError.TimedOut("device.status").message)
+
     @Test fun featureUnavailableErrorDescription() = assertEquals(
         "The host does not support calibrationLUTUpload",
         PatternSpaceClientError.FeatureUnavailable("calibrationLUTUpload").message,

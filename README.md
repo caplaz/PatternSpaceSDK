@@ -37,7 +37,7 @@ Use it to control PatternSpace from a calibration tool or an automation script, 
 Two things work differently, because the platforms do:
 
 - **Discovery.** Swift browses and advertises with Bonjour by itself. Java has no such service, so a Kotlin app connects its own, on Android `NsdManager`. The SDK then checks the hosts it finds.
-- **Failed calls.** Kotlin gives up on a call after 30 seconds and reports every lost connection as the same error. Swift has no time limit of its own and passes on the system's error.
+- **Failed calls.** Both give up on a call after 30 seconds. Kotlin reports every lost connection as the same error, Swift passes on the system's error.
 
 ## Installation
 
@@ -59,7 +59,7 @@ let package = Package(
     name: "MyTool",
     platforms: [.macOS(.v13), .iOS(.v16), .tvOS(.v16)],
     dependencies: [
-        .package(url: "https://github.com/caplaz/PatternSpaceSDK.git", from: "2.0.0")
+        .package(url: "https://github.com/caplaz/PatternSpaceSDK.git", from: "2.1.0")
     ],
     targets: [
         .executableTarget(
@@ -94,8 +94,8 @@ dependencyResolutionManagement {
 
 // build.gradle.kts
 dependencies {
-    implementation("com.caplaz.patternspace:sdk-client:2.0.0")
-    implementation("com.caplaz.patternspace:sdk-server:2.0.0")
+    implementation("com.caplaz.patternspace:sdk-client:2.1.0")
+    implementation("com.caplaz.patternspace:sdk-server:2.1.0")
 }
 ```
 

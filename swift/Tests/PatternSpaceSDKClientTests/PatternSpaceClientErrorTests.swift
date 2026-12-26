@@ -18,6 +18,11 @@ import PatternSpaceSDKClient
                 == "The host refused the connection (HTTP 401)")
     }
 
+    @Test func timedOutErrorDescription() {
+        #expect(PatternSpaceClientError.timedOut("device.status").errorDescription
+                == "The host did not answer device.status in time")
+    }
+
     @Test func featureUnavailableErrorDescription() {
         #expect(PatternSpaceClientError.featureUnavailable("calibrationLUTUpload").errorDescription
                 == "The host does not support calibrationLUTUpload")

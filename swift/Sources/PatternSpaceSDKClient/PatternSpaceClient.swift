@@ -29,6 +29,10 @@ public enum PatternSpaceClientError: Error, LocalizedError, Equatable, Sendable 
     /// The host refused the connection. Status 401 means a missing or wrong token.
     case connectionRefused(httpStatus: Int)
 
+    /// The host did not answer the named method within 30 seconds. Whether it did what was asked
+    /// is not known. The client then opens a new connection.
+    case timedOut(String)
+
     /// The host does not support the feature the call needs.
     case featureUnavailable(String)
 
@@ -42,10 +46,18 @@ public enum PatternSpaceClientError: Error, LocalizedError, Equatable, Sendable 
         switch self {
         case .disconnected: return "The server closed the connection"
         case .connectionRefused(let status): return "The host refused the connection (HTTP \(status))"
+        case .timedOut(let method): return "The host did not answer \(method) in time"
         case .featureUnavailable(let feature): return "The host does not support \(feature)"
         case .invalidArgument(let detail): return "Invalid argument: \(detail)"
         case .invalidResponse(let detail): return "Invalid response: \(detail)"
         }
+    }
+}
+
+private extension Error {
+    var isTimeout: Bool {
+        guard case .timedOut = self as? PatternSpaceClientError else { return false }
+        return true
     }
 }
 
@@ -76,7 +88,7 @@ public final class PatternSpaceClient: @unchecked Sendable {
     private let service: PatternSpaceService
     private let token: String?
     private let transport: WebSocketTransport
-    private let session = JSONRPCSession()
+    private let session: JSONRPCSession
     private let eventStream: AsyncStream<PatternSpaceEvent>
     private let eventContinuation: AsyncStream<PatternSpaceEvent>.Continuation
     private let initialReconnectDelay: TimeInterval
@@ -97,7 +109,9 @@ public final class PatternSpaceClient: @unchecked Sendable {
         self.init(service: service, token: token, transport: WebSocketTransport(), reconnectDelay: 1.0)
     }
 
-    init(service: PatternSpaceService, token: String?, transport: WebSocketTransport, reconnectDelay: TimeInterval) {
+    init(service: PatternSpaceService, token: String?, transport: WebSocketTransport, reconnectDelay: TimeInterval,
+         callTimeout: TimeInterval = 30) {
+        session = JSONRPCSession(callTimeout: callTimeout)
         self.transport = transport
         self.initialReconnectDelay = reconnectDelay
         self.reconnectDelay = reconnectDelay
@@ -126,7 +140,8 @@ public final class PatternSpaceClient: @unchecked Sendable {
         transport.onDisconnect = { [weak self] disconnect in
             // The transport has already invalidated this generation, so
             // nothing from it can be delivered after its pending calls fail.
-            if case .failed(let error?) = disconnect.reason {
+            // A time limit names the call that ran into it. For the other calls the connection just ended.
+            if case .failed(let error?) = disconnect.reason, !error.isTimeout {
                 session.failPending(generation: disconnect.generation, with: error)
             } else {
                 session.failPending(generation: disconnect.generation, with: PatternSpaceClientError.disconnected)

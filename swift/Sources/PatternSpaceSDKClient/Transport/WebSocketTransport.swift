@@ -118,6 +118,11 @@ final class WebSocketTransport: @unchecked Sendable {
         queue.async { [self] in endCurrentSocket(.closed) }
     }
 
+    /// Ends socket `generation` as failed, if it is still the current one.
+    func fail(generation: UInt64, _ error: Error) {
+        queue.async { [self] in fail(epoch: generation, error) }
+    }
+
     /// Sends `data` on the current socket. `accepted` runs on the transport
     /// queue before the write with the socket's generation, or nil when no
     /// socket is open (the message is then dropped).

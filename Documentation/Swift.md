@@ -93,6 +93,7 @@ client.disconnect()
 | `PSDispatchError` | The host refused. `code`, `message` and `reason` say why |
 | `PatternSpaceClientError.disconnected` | There is no connection, or it closed while the call waited |
 | `PatternSpaceClientError.connectionRefused(httpStatus:)` | The host refused the connection; `401` means a missing or wrong code. The client tries again until `disconnect()` |
+| `PatternSpaceClientError.timedOut` | No answer within 30 seconds, so nobody knows whether the host did it. The client then opens a new connection |
 | `PatternSpaceClientError.featureUnavailable` | The host does not support the call; nothing was shown |
 | `PatternSpaceClientError.invalidArgument` | The argument does not fit the protocol; nothing was sent |
 | `PatternSpaceClientError.invalidResponse` | The host's answer does not fit the protocol |
