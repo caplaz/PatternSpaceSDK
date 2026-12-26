@@ -187,9 +187,13 @@ public final class JSONRPCDispatcher: @unchecked Sendable {
                 rangeScaling: rangeScaling
             )
             try await delegate?.displayPatch(patch, context: context)
-        } else {
+        } else if delegate?.supportsRangeScalingControl == true {
             try await delegate?.displayColor(PSColor(r: r, g: g, b: b), bitDepth: bitDepth,
                                              rangeScaling: rangeScaling, context: context)
+        } else {
+            // Not through the default of the method above: it is bound to no actor, so Swift would run
+            // it on its thread pool, where two colors can swap places.
+            try await delegate?.displayColor(PSColor(r: r, g: g, b: b), bitDepth: bitDepth, context: context)
         }
         return try patternResult(rangeScaling)
     }

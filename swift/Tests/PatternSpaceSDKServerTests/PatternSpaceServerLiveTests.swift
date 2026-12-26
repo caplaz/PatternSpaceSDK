@@ -20,6 +20,17 @@ import PatternSpaceSDKCore
         try #require(admitted.count == count)
     }
 
+    /// The server must not call this for a delegate without range scaling. The SDK's default runs on
+    /// Swift's thread pool, where two colors can swap places.
+    private(set) var detours = 0
+    func displayColor(_ color: PSColor, bitDepth: BitDepth, rangeScaling: RangeScaling?,
+                      context: OutputRequestContext) async throws {
+        detours += 1
+        try await displayColor(color, bitDepth: bitDepth, context: context)
+    }
+
+    func forgetAdmitted() { admitted = [] }
+
     func releaseAll() {
         waiting.forEach { $0.resume() }
         waiting = []
@@ -86,10 +97,15 @@ import PatternSpaceSDKCore
     }
 
     @Test func requestsAreAdmittedInWireOrder() async throws {
-        try await serve(port: 18_851) { client in
-            for number in 1...60 { try await client.send(color(number)) }
-            try await holding.awaitAdmitted(60)
-            #expect(holding.admitted == Array(1...60))
+        // Several rounds, because two requests swap places only now and then.
+        for _ in 1...10 {
+            holding.forgetAdmitted()
+            try await serve(port: 18_851) { client in
+                for number in 1...60 { try await client.send(color(number)) }
+                try await holding.awaitAdmitted(60)
+                #expect(holding.admitted == Array(1...60))
+                #expect(holding.detours == 0)
+            }
         }
     }
 
