@@ -2,14 +2,14 @@ import Foundation
 import PatternSpaceSDKCore
 
 extension JSONRPCDispatcher {
-    func handleSignalSnapshot(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
+    @RequestOrder func handleSignalSnapshot(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
         guard let delegate, delegate.supportsSignalSnapshot else { throw PSDispatchError(.methodNotFound) }
         try requireNoParams(params)
         let response = try await delegate.signalSnapshot(context: context)
         return try JSONDecoder().decode(JSONValue.self, from: response.validatedData())
     }
 
-    func handleSignalProbe(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
+    @RequestOrder func handleSignalProbe(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
         guard let delegate, delegate.supportsSignalProbe else { throw PSDispatchError(.methodNotFound) }
         guard let guardValue = params?.object?["expectedContextGuard"]?.string,
               SignalProbeParams.isValidGuard(guardValue) else {

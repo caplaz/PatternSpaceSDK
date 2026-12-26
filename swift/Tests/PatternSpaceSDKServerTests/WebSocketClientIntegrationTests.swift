@@ -86,6 +86,26 @@ import PatternSpaceSDKCore
         #expect(delegate.blankContexts.isEmpty)
     }
 
+    @Test func aRefusedConnectionSaysWhy() async throws {
+        let port: UInt16 = 18_817
+        let delegate = MockDelegate()
+        let server = makeServer(delegate: delegate)
+        try server.start(port: port, deviceName: "PatternSpaceSDK refusal test")
+        defer { server.stop() }
+
+        let client = makeClient(port: port, token: "wrong-token")
+        client.connect()
+        defer { client.disconnect() }
+
+        let reason = try await withinTwoSeconds(client) {
+            for await event in client.events {
+                if case .connectionFailed(let error) = event { return error as? PatternSpaceClientError }
+            }
+            return nil
+        }
+        #expect(reason == .connectionRefused(httpStatus: 401))
+    }
+
     @Test(arguments: [true, false])
     func healthCheckLeavesActiveControllerConnected(requiresCode: Bool) async throws {
         let token = requiresCode ? "test-token" : nil

@@ -89,7 +89,7 @@ public final class PatternNamespace: Sendable {
 
     /// Explicit guarded diagnostic sample; success retains the host's normal admission contract.
     /// This method never falls back to displayPatch. Check the signalProbe capability first.
-    /// Cancellation cannot recall an already submitted sample; no per-request timeout is added.
+    /// Cancellation cannot recall an already submitted sample, and after a timeout the outcome is unknown.
     public func displayProbe(_ params: SignalProbeParams) async throws {
         guard SignalProbeParams.isValidGuard(params.expectedContextGuard) else {
             throw PSDispatchError(.invalidParams, message: "Malformed expectedContextGuard")

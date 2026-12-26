@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-26
+
+The protocol stays at `1.4`.
+
+### Added
+- `PatternSpaceClientError.connectionRefused(httpStatus:)` in Swift, as in Kotlin. Status `401` means a missing or wrong pairing code. Before, the Swift client only reported a bad response from the server.
+- `PatternSpaceClientError.timedOut(_:)` in Swift, as in Kotlin, with the method that got no answer.
+
+An exhaustive `switch` over `PatternSpaceClientError` needs the two new cases.
+
+### Fixed
+- The Swift client gives up on a call after 30 seconds without an answer and opens a new connection, as the Kotlin client does. Before, the call waited for as long as the connection stayed open.
+- The Swift client reports an answer with neither a result nor a valid error as `invalidResponse`. Before, the call never ended.
+- The Swift server hands requests to its delegate in the order the client sent them. Before, patches sent quickly could be shown in another order, and the wrong one could stay on the screen. The Kotlin server already did this.
+
 ## [2.0.0] - 2026-12-24
 
 The first version for Swift and Kotlin together. The protocol stays at `1.4`.

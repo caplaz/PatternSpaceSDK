@@ -69,6 +69,11 @@ class WebSocketClientIntegrationTest {
         assertTrue(live.withClient { it.device.status() }.sourceActive)
     }
 
+    @Test fun aRefusedConnectionSaysWhy() = serve(live()) { live ->
+        val refusal = live.withClient("wrong-token") { it.events.filterIsInstance<PatternSpaceEvent.ConnectionFailed>().first() }
+        assertEquals(PatternSpaceClientError.ConnectionRefused(401), refusal.error)
+    }
+
     @Test fun clientOutputCallsCarryServerAssignedIdentity() = serve(live()) { live ->
         live.withClient { client ->
             assertEquals(live.delegate.outputStatus, client.output.blank())

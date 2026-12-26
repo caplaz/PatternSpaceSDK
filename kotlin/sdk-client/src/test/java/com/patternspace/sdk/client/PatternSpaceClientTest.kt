@@ -26,7 +26,7 @@ import java.net.ServerSocket
 import java.net.SocketTimeoutException
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** Kotlin only: the limits that Apple's networking has built in, and what a hostile host can do. */
+/** Time limits, and what a silent or hostile host can do. Swift has the tests about calls too. */
 class PatternSpaceClientTest {
     private fun quick(openMillis: Long = 5_000, callMillis: Long = 30_000) = WebSocketTransport(ClientTimeouts(openMillis, callMillis))
 
@@ -166,6 +166,31 @@ class PatternSpaceClientTest {
         }
     }
 
+    @Test fun answeredCallKeepsTheConnection() = runBlocking {
+        TestWebSocketServer().use { server ->
+            server.responder = { """"result":true""" }
+            val client = makeClient(server, quick(callMillis = 500))
+            client.connect()
+            client.pattern.clear()
+            delay(800)
+            client.pattern.clear()
+            assertEquals(1, server.connectionCount)
+            client.disconnect()
+        }
+    }
+
+    @Test fun answerWithoutResultOrErrorFailsTheCall() = runBlocking {
+        for (members in listOf(""""other":1""", """"error":{"message":"no code"}""", """"error":"text"""")) {
+            withHost({ members }) { server, client ->
+                assertEquals(
+                    PatternSpaceClientError.InvalidResponse("the answer has neither a result nor an error"),
+                    failure<PatternSpaceClientError> { client.pattern.clear() },
+                )
+                assertEquals(1, server.connectionCount)
+            }
+        }
+    }
+
     @Test fun cancelledCallIsForgottenAndTheConnectionStays() = runBlocking {
         TestWebSocketServer().use { server ->
             val client = makeClient(server)
@@ -232,9 +257,6 @@ class PatternSpaceClientTest {
             assertEquals(PSErrorCode.INTERNAL_ERROR, error.code)
             assertEquals("Busy", error.message)
             assertEquals("outputSwitching", error.reason)
-            // Neither a result nor an error.
-            server.responder = { """"other":1""" }
-            failure<PatternSpaceClientError.InvalidResponse> { client.pattern.clear() }
             // A result of another type.
             server.responder = { """"result":{"sourceActive":"yes"}""" }
             failure<PatternSpaceClientError.InvalidResponse> { client.device.status() }

@@ -8,6 +8,10 @@ import PatternSpaceSDKCore
 /// `isSourceActive` is `true`, and always receive the `OutputRequestContext`
 /// of the client connection that sent the request. Hosts must validate that
 /// context against their current connection before mutating output.
+///
+/// Requests of one client arrive in the order they were sent when the delegate
+/// is bound to an actor, for example with `@MainActor`. A request can arrive
+/// while an earlier one is still waiting for its outcome.
 public protocol PatternSpaceServerDelegate: AnyObject, Sendable {
 
     // MARK: Output write — only invoked when isSourceActive == true

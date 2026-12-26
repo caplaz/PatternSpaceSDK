@@ -77,6 +77,14 @@ final class WebSocketTransport: @unchecked Sendable {
             case .native(let connection): connection.cancel()
             }
         }
+
+        /// The host's answer when it refused the connection. URLSession only reports a bad response then.
+        /// Network framework does not give the status.
+        var refusal: PatternSpaceClientError? {
+            guard case .urlSession(let task) = self, let response = task.response as? HTTPURLResponse,
+                  response.statusCode != 101 else { return nil }
+            return .connectionRefused(httpStatus: response.statusCode)
+        }
     }
 
     private let queue = DispatchQueue(label: "com.caplaz.PatternSpaceSDK.WebSocketTransport")
@@ -108,6 +116,11 @@ final class WebSocketTransport: @unchecked Sendable {
 
     func disconnect() {
         queue.async { [self] in endCurrentSocket(.closed) }
+    }
+
+    /// Ends socket `generation` as failed, if it is still the current one.
+    func fail(generation: UInt64, _ error: Error) {
+        queue.async { [self] in fail(epoch: generation, error) }
     }
 
     /// Sends `data` on the current socket. `accepted` runs on the transport
@@ -261,13 +274,13 @@ final class WebSocketTransport: @unchecked Sendable {
         case .closed:
             endCurrentSocket(.failed(nil))
         case .failed(let error):
-            endCurrentSocket(.failed(error))
+            endCurrentSocket(.failed(socket.refusal ?? error))
         }
     }
 
     private func fail(epoch: UInt64, _ error: Error) {
-        guard epoch == connectionEpoch, socket != nil else { return }
-        endCurrentSocket(.failed(error))
+        guard epoch == connectionEpoch, let socket else { return }
+        endCurrentSocket(.failed(socket.refusal ?? error))
     }
 
     /// Invalidates the current generation, then cancels the socket and reports it.

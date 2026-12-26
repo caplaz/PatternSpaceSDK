@@ -11,7 +11,7 @@ extension JSONRPCDispatcher {
 
     // MARK: - Calibration LUT upload
 
-    func handleBeginLUTUpload(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
+    @RequestOrder func handleBeginLUTUpload(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
         let obj = params?.object ?? [:]
         guard let size = obj["size"]?.int else {
             throw PSDispatchError(.invalidParams, message: "size (int) is required")
@@ -29,7 +29,7 @@ extension JSONRPCDispatcher {
         return try encodeToJSONValue(result)
     }
 
-    func handleUploadLUTChunk(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
+    @RequestOrder func handleUploadLUTChunk(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
         let obj = params?.object ?? [:]
         guard let uploadId = obj["uploadId"]?.string else {
             throw PSDispatchError(.invalidParams, message: "uploadId (string) is required")
@@ -53,7 +53,7 @@ extension JSONRPCDispatcher {
         return try encodeToJSONValue(result)
     }
 
-    func handleCommitLUTUpload(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
+    @RequestOrder func handleCommitLUTUpload(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
         let obj = params?.object ?? [:]
         guard let sha256 = obj["sha256"]?.string else {
             throw PSDispatchError(.invalidParams, message: "sha256 (string) is required")
@@ -78,7 +78,7 @@ extension JSONRPCDispatcher {
         return try encodeToJSONValue(result)
     }
 
-    func handleClearLUT(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
+    @RequestOrder func handleClearLUT(_ params: JSONValue?, context: OutputRequestContext) async throws -> JSONValue {
         try requireNoParams(params)
         guard let result = try await delegate?.clearLUT(context: context) else {
             throw PSDispatchError(.internalError)
